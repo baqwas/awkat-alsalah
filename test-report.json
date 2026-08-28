@@ -1,0 +1,227 @@
+{
+  "timestamp": "2026-08-26T12:24:55.550Z",
+  "environment": {
+    "nodeVersion": "v22.23.2",
+    "platform": "linux",
+    "arch": "x64"
+  },
+  "summary": {
+    "total": 49,
+    "passed": 49,
+    "failed": 0,
+    "successRate": "100.0%",
+    "durationMs": 42,
+    "status": "PASSED",
+    "suites": {
+      "prayerEngine": {
+        "total": 35,
+        "passed": 35,
+        "failed": 0
+      },
+      "localization": {
+        "total": 14,
+        "passed": 14,
+        "failed": 0
+      }
+    }
+  },
+  "tests": [
+    {
+      "name": "getJD computes accurate Julian Day for epoch 2000-01-01 12:00 UTC (J2000.0)",
+      "passed": true
+    },
+    {
+      "name": "getJD handles leap year transition (Feb 28 -> Feb 29 -> Mar 1 in 2024)",
+      "passed": true
+    },
+    {
+      "name": "getJD handles non-leap year transition (Feb 28 -> Mar 1 in 2023)",
+      "passed": true
+    },
+    {
+      "name": "getJD handles fractional hours accurately across diurnal cycle",
+      "passed": true
+    },
+    {
+      "name": "computeSolarParams calculates summer solstice declination ~ +23.44°",
+      "passed": true
+    },
+    {
+      "name": "computeSolarParams calculates winter solstice declination ~ -23.44°",
+      "passed": true
+    },
+    {
+      "name": "computeSolarParams calculates vernal and autumnal equinox declination near 0°",
+      "passed": true
+    },
+    {
+      "name": "computeSolarParams calculates realistic Equation of Time range (-15 to +17 minutes)",
+      "passed": true
+    },
+    {
+      "name": "calculateDailyPrayers returns valid sequential prayer times for Makkah",
+      "passed": true
+    },
+    {
+      "name": "calculateDailyPrayers respects UmmAlQura 90-minute Isha interval",
+      "passed": true
+    },
+    {
+      "name": "calculateDailyPrayers supports 12-hour and 24-hour time formatting",
+      "passed": true
+    },
+    {
+      "name": "Hanafi Asr begins later than Shafi/Standard Asr for identical coordinates",
+      "passed": true
+    },
+    {
+      "name": "Different calculation methods produce varying Fajr/Isha twilight angles",
+      "passed": true
+    },
+    {
+      "name": "High Latitude: London, UK (51.5° N) during summer solstice calculates valid non-NaN times",
+      "passed": true
+    },
+    {
+      "name": "Extreme High Latitude: Tromsø, Norway (69.6° N) fallback calculation succeeds during midnight sun",
+      "passed": true
+    },
+    {
+      "name": "High Latitude: Reykjavik, Iceland (64.1° N) during winter solstice calculates valid times",
+      "passed": true
+    },
+    {
+      "name": "Southern Hemisphere High Latitude: Ushuaia, Argentina (-54.8° S) calculates valid prayer times",
+      "passed": true
+    },
+    {
+      "name": "Southern Hemisphere: Sydney, Australia (-33.86° S) calculates correct sequential times",
+      "passed": true
+    },
+    {
+      "name": "getNextUpcomingPrayer transitions to Tomorrow Fajr when time is after Isha",
+      "passed": true
+    },
+    {
+      "name": "getNextUpcomingPrayer handles late night cross-midnight time (e.g. 23:59:59)",
+      "passed": true
+    },
+    {
+      "name": "getNextUpcomingPrayer handles early morning pre-Fajr time (e.g. 02:00 AM)",
+      "passed": true
+    },
+    {
+      "name": "getNextUpcomingPrayer selects next sequential prayer during daytime",
+      "passed": true
+    },
+    {
+      "name": "getActivePrayerId correctly identifies current active prayer window across all windows",
+      "passed": true
+    },
+    {
+      "name": "Cross-date transition: Year-end rollover from Dec 31 to Jan 1",
+      "passed": true
+    },
+    {
+      "name": "calculateQibla returns bearing 0 and distance 0 for Mecca coordinates",
+      "passed": true
+    },
+    {
+      "name": "calculateQibla calculates accurate Great-Circle bearing from New York (~58° ENE)",
+      "passed": true
+    },
+    {
+      "name": "calculateQibla calculates accurate Great-Circle bearing from London (~118.9° ESE)",
+      "passed": true
+    },
+    {
+      "name": "calculateQibla calculates accurate bearing from Tokyo (~293° WNW)",
+      "passed": true
+    },
+    {
+      "name": "calculateQibla calculates accurate bearing from Cape Town, South Africa (~23.4° NNE)",
+      "passed": true
+    },
+    {
+      "name": "formatCountdown formats seconds into hh mm ss string correctly",
+      "passed": true
+    },
+    {
+      "name": "formatDateByPattern formats date as dd/MM/yyyy for Germany and Europe",
+      "passed": true
+    },
+    {
+      "name": "formatDateByPattern formats date as MM/dd/yyyy for US",
+      "passed": true
+    },
+    {
+      "name": "formatDateLabel accurately formats date with custom pattern and locale aliases",
+      "passed": true
+    },
+    {
+      "name": "calculateDailyPrayers incorporates localized date formatting pattern in dateLabel",
+      "passed": true
+    },
+    {
+      "name": "getHijriDate produces non-empty localized Islamic calendar string",
+      "passed": true
+    },
+    {
+      "name": "[LOC-01] en.json has a non-empty list of localization keys",
+      "passed": true
+    },
+    {
+      "name": "[LOC-02] Every key in en.json is present in es.json (Full Spanish coverage)",
+      "passed": true
+    },
+    {
+      "name": "[LOC-03] Every key in en.json is present in de.json (Full German coverage)",
+      "passed": true
+    },
+    {
+      "name": "[LOC-04] No orphaned keys in es.json that are missing in en.json",
+      "passed": true
+    },
+    {
+      "name": "[LOC-05] No orphaned keys in de.json that are missing in en.json",
+      "passed": true
+    },
+    {
+      "name": "[LOC-06] All values in en.json are non-empty strings",
+      "passed": true
+    },
+    {
+      "name": "[LOC-07] All values in es.json are non-empty strings",
+      "passed": true
+    },
+    {
+      "name": "[LOC-08] All values in de.json are non-empty strings",
+      "passed": true
+    },
+    {
+      "name": "[LOC-09] Parameterized templates maintain consistent variable placeholders across locales",
+      "passed": true
+    },
+    {
+      "name": "[LOC-10] Core prayer names (Fajr, Sunrise, Dhuhr, Asr, Maghrib, Isha) are translated",
+      "passed": true
+    },
+    {
+      "name": "[LOC-11] Navigation tabs (Hub, Alerts, Map, Range, Params, Guide, About, JNI) are translated",
+      "passed": true
+    },
+    {
+      "name": "[LOC-12] Locale codes and date patterns are properly configured per language",
+      "passed": true
+    },
+    {
+      "name": "[LOC-13] regionalMethodTable entries provide complete localized regions and keyNotes for en, es, de",
+      "passed": true
+    },
+    {
+      "name": "[LOC-14] translations map exports all supported languages (en, es, de)",
+      "passed": true
+    }
+  ],
+  "errors": []
+}

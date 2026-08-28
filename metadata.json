@@ -1,0 +1,6 @@
+{
+  "name": "Islamic Prayer Times & Qibla Compass",
+  "description": "Awkat AlSalah provides accurate Islamic prayer times using Jean Meeus algorithms, real-time Qibla compass, interactive mosque map, customizable alerts, and dedicated About dialog.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
