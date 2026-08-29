@@ -1,13 +1,26 @@
-name: Android CI, GitGuardian Security & Unit Tests
+name: Android CI, Security Scan & PR Verification
 
 on:
   push:
-    branches: [ "main", "android" ]
+    branches:
+      - "main"
+      - "android"
   pull_request:
-    branches: [ "main", "android" ]
+    types: [opened, synchronize, reopened]
+    branches:
+      - "main"
+      - "android"
+
+permissions:
+  contents: read
+  security-events: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  # Job 1: GitGuardian Community Secret & Leak Detection
+  # Job 1: GitGuardian Secret Scanning (ggshield)
   gitguardian-scan:
     name: GitGuardian Secret Shield
     runs-on: ubuntu-latest
@@ -17,7 +30,8 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: GitGuardian Scan (ggshield)
+      - name: Run GitGuardian Scan (ggshield)
+        if: env.GITGUARDIAN_API_KEY != ''
         uses: GitGuardian/ggshield-action@v1
         env:
           GITHUB_PUSH_BEFORE_SHA: ${{ github.event.before }}
@@ -25,7 +39,15 @@ jobs:
           GITHUB_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
           GITGUARDIAN_API_KEY: ${{ secrets.GITGUARDIAN_API_KEY }}
 
-  # Job 2: Gitleaks Secondary Defense Scanner
+      - name: Informational Fallback Notice
+        if: env.GITGUARDIAN_API_KEY == ''
+        run: |
+          echo "ℹ️ Note: GITGUARDIAN_API_KEY secret is not present in GitHub repository settings."
+          echo "🛡️ Secondary Gitleaks scanner will serve as the active secret shield."
+        env:
+          GITGUARDIAN_API_KEY: ${{ secrets.GITGUARDIAN_API_KEY }}
+
+  # Job 2: Gitleaks Scanner (Zero-Config Secondary Defense)
   gitleaks-scan:
     name: Gitleaks Scanner
     runs-on: ubuntu-latest
@@ -40,9 +62,9 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-  # Job 3: Automated Unit Test Suite & Compilation
+  # Job 3: Automated Unit Test Suite & Compilation Verification
   build-and-test:
-    name: Unit Test Suite & Build Verification
+    name: Unit Test Suite & Compilation Verification
     runs-on: ubuntu-latest
     needs: [gitguardian-scan, gitleaks-scan]
     steps:
