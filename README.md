@@ -31,7 +31,7 @@ Designed with a sleek, low-strain dark tactical aesthetic, the application provi
     8. Kuwait Ministry of Awqaf
     9. MUIS (Majlis Ugama Islam Singapura)
     10. Diyanet İşleri Başkanlığı (Turkey)
-- **Juristic Madhab Selection:** Standard (Shafi'i, Maliki, Hanbali - 1x shadow) and Hanafi (2x shadow).
+- **Juristic Madhab Selection:** Standard (Shafi\'i, Maliki, Hanbali - 1x shadow) and Hanafi (2x shadow).
 - **High-Latitude Sun Angle Rules:** Angle-Based, Middle of the Night (1/2 Night), and One-Seventh Night rules for polar/extreme latitudes.
 
 ### ⏱ Ergonomic Live Dashboard & Rollover Engine
