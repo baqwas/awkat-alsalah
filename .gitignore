@@ -16,3 +16,118 @@ local.properties
 .idea/
 .gradle/
 local.properties
+# =======================================================================
+# Android Studio & IntelliJ IDEA
+# =======================================================================
+# User-specific configuration and state files
+.idea/
+!.idea/codeStyles/
+!.idea/copyright/
+!.idea/inspectionProfiles/
+!.idea/icon.png
+*.iml
+*.ipr
+*.iws
+
+# Android Studio local user settings and cache
+.gradle/
+.navigation/
+captures/
+.externalNativeBuild/
+.cxx/
+sentry.properties
+
+# Local configuration file (contains SDK/NDK local path references)
+local.properties
+
+# =======================================================================
+# Build Outputs & Artifacts
+# =======================================================================
+# Root build folder and module build outputs
+build/
+bin/
+gen/
+out/
+app/build/
+
+# Android Package and Bundle outputs
+*.apk
+*.ap_
+*.aab
+*.dex
+
+# Java / Kotlin Compiled class files
+*.class
+
+# Native/C++ Object and Library outputs
+*.o
+*.obj
+*.so
+*.dylib
+*.dll
+*.a
+
+# Package Files
+*.jar
+*.war
+*.ear
+*.aar
+
+# Log files
+*.log
+
+# =======================================================================
+# Security, Keys & Secrets
+# =======================================================================
+# Keystores and Signing Keys
+*.jks
+*.keystore
+*.pepk
+*.p12
+*.pem
+
+# Firebase / Google API key configs containing environment secrets
+google-services.json
+example-google-services.json
+
+# Secrets properties (used for API keys via Gradle Secrets Plugin)
+secrets.properties
+
+# =======================================================================
+# Testing & Code Coverage
+# =======================================================================
+# Android Test reports and output caches
+.d8/
+.r8/
+/coverage/
+/jacoco/
+*.exec
+*.ec
+
+# Profiling and LeakCanary memory dumps
+*.hprof
+
+# =======================================================================
+# OS Specific Files
+# =======================================================================
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+.Spotlight-V100
+.Trashes
+
+# Windows
+Thumbs.db
+Thumbs.db:encrypt
+ehthumbs.db
+ehthumbs_vista.db
+Desktop.ini
+$RECYCLE.BIN/
+
+# Linux
+*~
+.fuse_hidden*
+.directory
+.trash
