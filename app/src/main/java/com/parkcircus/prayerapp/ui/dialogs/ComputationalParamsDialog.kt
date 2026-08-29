@@ -52,9 +52,9 @@ fun ComputationalParamsDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 560.dp)
+                    .heightIn(max = 600.dp)
                     .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 // Header
                 Row(
@@ -93,11 +93,160 @@ fun ComputationalParamsDialog(
                     }
                 }
 
-                // Section 1: All 10 Calculation Conventions
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                // =========================================================================
+                // 1. ASR JURISTIC MADHAB (Shafiʻi / Standard vs Hanafi) - PROMINENT AT TOP
+                // =========================================================================
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "ASR JURISTIC MADHAB (SCHOOL)",
+                            color = emeraldAccent,
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Black,
+                            fontFamily = FontFamily.Monospace,
+                            letterSpacing = 0.5.sp
+                        )
+                        Text(
+                            text = if (currentMadhab == Madhab.STANDARD) "Shafi'i (1x shadow)" else "Hanafi (2x shadow)",
+                            color = amberGold,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = FontFamily.Monospace
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        // Standard / Shafi'i Option
+                        val isStandard = currentMadhab == Madhab.STANDARD
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (isStandard) Color(0xFF04281E) else Color(0xFF0F172A))
+                                .border(
+                                    if (isStandard) 1.5.dp else 1.dp,
+                                    if (isStandard) emeraldAccent else Color(0xFF1E293B),
+                                    RoundedCornerShape(10.dp)
+                                )
+                                .clickable { viewModel.setMadhab(Madhab.STANDARD) }
+                                .padding(vertical = 10.dp, horizontal = 8.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(
+                                    text = "Standard / Shafiʻi",
+                                    color = if (isStandard) emeraldNeon else Color.White,
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = "1x Shadow (Maliki/Hanbali/Ja'fari)",
+                                    color = if (isStandard) Color(0xFF6EE7B7) else Color(0xFF64748B),
+                                    fontSize = 8.5.sp,
+                                    fontFamily = FontFamily.Monospace
+                                )
+                            }
+                        }
+
+                        // Hanafi Option
+                        val isHanafi = currentMadhab == Madhab.HANAFI
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (isHanafi) Color(0xFF04281E) else Color(0xFF0F172A))
+                                .border(
+                                    if (isHanafi) 1.5.dp else 1.dp,
+                                    if (isHanafi) emeraldAccent else Color(0xFF1E293B),
+                                    RoundedCornerShape(10.dp)
+                                )
+                                .clickable { viewModel.setMadhab(Madhab.HANAFI) }
+                                .padding(vertical = 10.dp, horizontal = 8.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(
+                                    text = "Hanafi School",
+                                    color = if (isHanafi) emeraldNeon else Color.White,
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = "2x Shadow (Later afternoon)",
+                                    color = if (isHanafi) Color(0xFF6EE7B7) else Color(0xFF64748B),
+                                    fontSize = 8.5.sp,
+                                    fontFamily = FontFamily.Monospace
+                                )
+                            }
+                        }
+                    }
+                }
+
+                HorizontalDivider(color = Color(0xFF1E293B), thickness = 1.dp)
+
+                // =========================================================================
+                // 2. HIGH-LATITUDE RULE
+                // =========================================================================
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "HIGH-LATITUDE RULE",
+                        color = Color(0xFF94A3B8),
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = FontFamily.Monospace
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        HighLatitudeRule.entries.forEach { rule ->
+                            val isSelected = currentHighLat == rule
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(if (isSelected) Color(0xFF2A2004) else Color(0xFF0F172A))
+                                    .border(
+                                        1.dp,
+                                        if (isSelected) amberGold else Color(0xFF1E293B),
+                                        RoundedCornerShape(8.dp)
+                                    )
+                                    .clickable { viewModel.setHighLatitudeRule(rule) }
+                                    .padding(vertical = 8.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = when (rule) {
+                                        HighLatitudeRule.ANGLE_BASED -> "Angle-Based"
+                                        HighLatitudeRule.MIDDLE_OF_THE_NIGHT -> "1/2 Night"
+                                        HighLatitudeRule.ONE_SEVENTH -> "1/7th Night"
+                                    },
+                                    color = if (isSelected) amberGold else Color.White,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+                }
+
+                HorizontalDivider(color = Color(0xFF1E293B), thickness = 1.dp)
+
+                // =========================================================================
+                // 3. CALCULATION CONVENTION (All 10 International Conventions)
+                // =========================================================================
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         text = "CALCULATION CONVENTION",
-                        color = Color(0xFF64748B),
+                        color = Color(0xFF94A3B8),
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
                         fontFamily = FontFamily.Monospace
@@ -130,16 +279,23 @@ fun ComputationalParamsDialog(
                                         text = method.displayName,
                                         color = if (isSelected) emeraldNeon else Color.White,
                                         fontSize = 13.sp,
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                        modifier = Modifier.weight(1f, fill = false)
                                     )
                                     if (isSelected) {
-                                        Text(
-                                            text = "✓ Active",
-                                            color = emeraldNeon,
-                                            fontSize = 10.sp,
-                                            fontFamily = FontFamily.Monospace,
-                                            fontWeight = FontWeight.Bold
-                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .background(Color(0xFF064E3B), RoundedCornerShape(4.dp))
+                                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                                        ) {
+                                            Text(
+                                                text = "✓ ACTIVE",
+                                                color = emeraldNeon,
+                                                fontSize = 9.sp,
+                                                fontFamily = FontFamily.Monospace,
+                                                fontWeight = FontWeight.Black
+                                            )
+                                        }
                                     }
                                 }
                                 Text(
@@ -147,92 +303,6 @@ fun ComputationalParamsDialog(
                                     color = Color(0xFF64748B),
                                     fontSize = 10.sp,
                                     fontFamily = FontFamily.Monospace
-                                )
-                            }
-                        }
-                    }
-                }
-
-                // Section 2: Asr Juristic Madhab
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        text = "ASR JURISTIC MADHAB",
-                        color = Color(0xFF64748B),
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        fontFamily = FontFamily.Monospace
-                    )
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Madhab.entries.forEach { madhab ->
-                            val isSelected = currentMadhab == madhab
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(if (isSelected) Color(0xFF04281E) else Color(0xFF0F172A))
-                                    .border(
-                                        1.dp,
-                                        if (isSelected) emeraldAccent else Color(0xFF1E293B),
-                                        RoundedCornerShape(8.dp)
-                                    )
-                                    .clickable { viewModel.setMadhab(madhab) }
-                                    .padding(vertical = 10.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = if (madhab == Madhab.HANAFI) "Hanafi (2x)" else "Standard (1x)",
-                                    color = if (isSelected) emeraldNeon else Color.White,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                        }
-                    }
-                }
-
-                // Section 3: High-Latitude Rule
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        text = "HIGH-LATITUDE RULE",
-                        color = Color(0xFF64748B),
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        fontFamily = FontFamily.Monospace
-                    )
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        HighLatitudeRule.entries.forEach { rule ->
-                            val isSelected = currentHighLat == rule
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(if (isSelected) Color(0xFF2A2004) else Color(0xFF0F172A))
-                                    .border(
-                                        1.dp,
-                                        if (isSelected) amberGold else Color(0xFF1E293B),
-                                        RoundedCornerShape(8.dp)
-                                    )
-                                    .clickable { viewModel.setHighLatitudeRule(rule) }
-                                    .padding(vertical = 10.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = when (rule) {
-                                        HighLatitudeRule.ANGLE_BASED -> "Angle-Based"
-                                        HighLatitudeRule.MIDDLE_OF_THE_NIGHT -> "1/2 Night"
-                                        HighLatitudeRule.ONE_SEVENTH -> "1/7th Night"
-                                    },
-                                    color = if (isSelected) amberGold else Color.White,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold
                                 )
                             }
                         }

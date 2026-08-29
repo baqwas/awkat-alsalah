@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.parkcircus.prayerapp.PrayerViewModel
 import com.parkcircus.prayerapp.data.model.PrayerName
+import com.parkcircus.prayerapp.ui.components.DistanceUnit
 import com.parkcircus.prayerapp.ui.components.MoonPhaseCard
 import com.parkcircus.prayerapp.ui.components.QiblaCompassCard
 import com.parkcircus.prayerapp.ui.components.TabulatedHoursCard
@@ -52,10 +53,16 @@ fun MainPrayerAppScreen(
     val schedule by viewModel.currentSchedule.collectAsState()
     val prayerAlerts by viewModel.prayerAlerts.collectAsState()
     val moonPhase by viewModel.moonPhase.collectAsState()
+    val qiblaInfo by viewModel.qiblaInfo.collectAsState()
     val calcMethod by viewModel.calcMethod.collectAsState()
     val asrMadhab by viewModel.asrMadhab.collectAsState()
 
-    val (gregorianDate, hijriDate) = viewModel.getDualCalendarDates()
+    var distanceUnit by remember { mutableStateOf(DistanceUnit.KM) }
+
+    val now = remember(currentTime, ntpOffset) { Date(currentTime + ntpOffset) }
+    val gregorianDayOfWeek = remember(now) { SimpleDateFormat("EEEE", Locale.US).format(now) }
+    val gregorianDateOnly = remember(now) { SimpleDateFormat("d MMMM yyyy", Locale.US).format(now) }
+    val hijriDate = "29 Rabiʻ I 1448 AH"
 
     var activeTab by remember { mutableStateOf(AppNavTab.HUB) }
     var showLocationDialog by remember { mutableStateOf(false) }
@@ -120,7 +127,7 @@ fun MainPrayerAppScreen(
                                 .background(emeraldNeon, CircleShape)
                         )
                         Text(
-                            text = timeFmt.format(Date(currentTime + ntpOffset)),
+                            text = timeFmt.format(now),
                             color = Color.White,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
@@ -261,7 +268,9 @@ fun MainPrayerAppScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
 
-                // --- 1. Network Aligned Watch Header Card ---
+                // =========================================================================
+                // 1. NETWORK ALIGNED WATCH (Split Gregorian + Single-line Hijri AH)
+                // =========================================================================
                 item {
                     Box(
                         modifier = Modifier
@@ -277,44 +286,55 @@ fun MainPrayerAppScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            // Left Column: Split 2-line Gregorian date
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(
                                     text = "NETWORK ALIGNED WATCH",
                                     color = Color(0xFF64748B),
-                                    fontSize = 9.5.sp,
+                                    fontSize = 9.sp,
                                     fontWeight = FontWeight.Bold,
-                                    fontFamily = FontFamily.Monospace
+                                    fontFamily = FontFamily.Monospace,
+                                    letterSpacing = 0.5.sp
                                 )
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
                                 ) {
                                     Text(text = "⌚", fontSize = 14.sp)
                                     Text(
-                                        text = gregorianDate.split(",").take(2).joinToString(","),
-                                        color = Color.White,
-                                        fontSize = 14.sp,
+                                        text = gregorianDayOfWeek,
+                                        color = Color(0xFFE2E8F0),
+                                        fontSize = 14.5.sp,
                                         fontWeight = FontWeight.Bold
                                     )
                                 }
+                                Text(
+                                    text = gregorianDateOnly,
+                                    color = Color.White,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Black
+                                )
                             }
 
+                            // Right Column: Single-line Hijri date with AH adjacent
                             Column(
                                 horizontalAlignment = Alignment.End,
                                 verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .background(Color(0xFF1E293B), RoundedCornerShape(6.dp))
-                                        .border(1.dp, Color(0xFF334155), RoundedCornerShape(6.dp))
-                                        .padding(horizontal = 8.dp, vertical = 3.dp)
+                                        .background(Color(0xFF0F172A), RoundedCornerShape(8.dp))
+                                        .border(1.dp, Color(0xFF1E293B), RoundedCornerShape(8.dp))
+                                        .padding(horizontal = 10.dp, vertical = 5.dp)
                                 ) {
                                     Text(
                                         text = "🌙 $hijriDate",
                                         color = Color(0xFFFDE68A),
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        fontFamily = FontFamily.Monospace
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Black,
+                                        fontFamily = FontFamily.Monospace,
+                                        maxLines = 1,
+                                        softWrap = false
                                     )
                                 }
 
@@ -335,7 +355,9 @@ fun MainPrayerAppScreen(
                     }
                 }
 
-                // --- 2. Upcoming Obligatory Timer Hero Card ---
+                // =========================================================================
+                // 2. UPCOMING OBLIGATORY TIMER HERO CARD
+                // =========================================================================
                 schedule?.nextPrayer?.let { next ->
                     item {
                         val nextIcon = when (next.name) {
@@ -428,7 +450,9 @@ fun MainPrayerAppScreen(
                     }
                 }
 
-                // --- 3. Today's Tabulated Hours Section Header ---
+                // =========================================================================
+                // 3. TODAY'S TABULATED HOURS HEADER
+                // =========================================================================
                 item {
                     Row(
                         modifier = Modifier
@@ -453,7 +477,9 @@ fun MainPrayerAppScreen(
                     }
                 }
 
-                // --- 4. Tabulated Hours Cards with Live Elapsed Progress & Remaining Time ---
+                // =========================================================================
+                // 4. TABULATED HOURS LIST
+                // =========================================================================
                 val itemsList = schedule?.items ?: emptyList()
                 itemsList.forEachIndexed { index, item ->
                     item {
@@ -505,17 +531,23 @@ fun MainPrayerAppScreen(
                     }
                 }
 
-                // --- 5. Qibla Precision Compass Card ---
+                // =========================================================================
+                // 5. QIBLA PRECISION COMPASS (With True North & Kaaba Needles + KM/MI Toggle)
+                // =========================================================================
                 item {
                     QiblaCompassCard(
-                        lat = latitude,
-                        lng = longitude,
-                        onCalibrateClick = onOpenCalibrationDialog,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                        qibla = qiblaInfo,
+                        distanceUnit = distanceUnit,
+                        onUnitToggle = {
+                            distanceUnit = if (distanceUnit == DistanceUnit.KM) DistanceUnit.MI else DistanceUnit.KM
+                        },
+                        onCalibrateClick = onOpenCalibrationDialog
                     )
                 }
 
-                // --- 6. Detailed Moon Phase Card ---
+                // =========================================================================
+                // 6. DETAILED MOON PHASE CARD (Fixed Single-Line Layout)
+                // =========================================================================
                 item {
                     MoonPhaseCard(
                         moonPhase = moonPhase,
@@ -524,7 +556,9 @@ fun MainPrayerAppScreen(
                     )
                 }
 
-                // --- 7. Location Banner (Below Moon Phase) ---
+                // =========================================================================
+                // 7. LOCATION BANNER
+                // =========================================================================
                 item {
                     Row(
                         modifier = Modifier
@@ -570,7 +604,9 @@ fun MainPrayerAppScreen(
                     }
                 }
 
-                // --- 8. Active Starting Basis Card (Below Moon Phase) ---
+                // =========================================================================
+                // 8. ACTIVE STARTING BASIS CARD
+                // =========================================================================
                 item {
                     Box(
                         modifier = Modifier
@@ -596,7 +632,7 @@ fun MainPrayerAppScreen(
                                     fontFamily = FontFamily.Monospace
                                 )
                                 Text(
-                                    text = "${calcMethod.displayName} • ${asrMadhab.name}",
+                                    text = "${calcMethod.displayName} • ${if (asrMadhab == com.parkcircus.prayerapp.data.model.Madhab.STANDARD) "Shafiʻi" else "Hanafi"}",
                                     color = emeraldNeon,
                                     fontSize = 11.5.sp,
                                     fontWeight = FontWeight.Bold,

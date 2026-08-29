@@ -12,7 +12,7 @@
 
 **Awkat Alsalah** is a high-precision, astronomical Islamic prayer calculation and astronomical visualization suite built natively for Android using **Jetpack Compose**, **Kotlin Coroutines / StateFlow**, and **NOAA/Meeus Solar Ephemeris Algorithms**.
 
-Designed with a sleek, low-strain dark tactical aesthetic, the application provides millisecond-precise NTP network synchronization, global geolocation with interactive OpenStreetMap, 10 calculation standards, dual Gregorian-Hijri lunar dates, real-time prayer window progress bars, and sensor-fused Qibla trigonometry.
+Designed with a simple, low-strain dark tactical aesthetic, the application provides millisecond-precise NTP network synchronization, global geolocation with interactive OpenStreetMap, 10 calculation standards, dual Gregorian-Hijri lunar dates, real-time prayer window progress bars, and sensor-fused Qibla trigonometry.
 
 ---
 
