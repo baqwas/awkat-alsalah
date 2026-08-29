@@ -229,7 +229,6 @@ fun ComputationalParamsDialog(
                                         HighLatitudeRule.ANGLE_BASED -> "Angle-Based"
                                         HighLatitudeRule.MIDDLE_OF_THE_NIGHT -> "1/2 Night"
                                         HighLatitudeRule.ONE_SEVENTH -> "1/7th Night"
-                                        else -> rule.name
                                     },
                                     color = if (isSelected) amberGold else Color.White,
                                     fontSize = 12.sp,

@@ -56,7 +56,6 @@ fun TabulatedHoursCard(
         PrayerName.ASR -> "⌛"
         PrayerName.MAGHRIB -> "🌆"
         PrayerName.ISHA -> "🌌"
-        else -> "✨"
     }
 
     val cardBg = when {
@@ -183,7 +182,6 @@ fun TabulatedHoursCard(
 
             // Bottom Progress Bar & Time Metrics
             if (showActive) {
-                // Active glowing multi-step progress bar
                 LinearProgressIndicator(
                     progress = { item.elapsedPercent.coerceIn(0f, 1f) },
                     modifier = Modifier
@@ -215,7 +213,6 @@ fun TabulatedHoursCard(
                     )
                 }
             } else {
-                // Passed indicator thin progress line
                 if (item.isPassed) {
                     Box(
                         modifier = Modifier

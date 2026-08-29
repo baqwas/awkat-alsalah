@@ -2,7 +2,7 @@
 
 [![Android CI](https://github.com/baqwas/awkat-alsalah/actions/workflows/android-ci.yml/badge.svg?branch=android)](https://github.com/baqwas/awkat-alsalah/actions/workflows/android-ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Copyright](https://img.shields.io/badge/Copyright-2026%20Reza%20Wajih-blue.svg)](#copyright)
+[![Copyright](https://img.shields.io/badge/Copyright-2026%20ParkCircus%20Productions-blue?style=flat-square)](#license-and-copyright)
 [![Min API](https://img.shields.io/badge/API-24%2B-brightgreen.svg?style=flat&logo=android)](https://android-arsenal.com/api?level=24)
 [![Target API](https://img.shields.io/badge/Target%20API-35-blue.svg?style=flat&logo=android)](https://developer.android.com/about/versions/15)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.0%2B-purple.svg?style=flat&logo=kotlin)](https://kotlinlang.org/)
@@ -31,7 +31,7 @@ Designed with a sleek, low-strain dark tactical aesthetic, the application provi
     8. Kuwait Ministry of Awqaf
     9. MUIS (Majlis Ugama Islam Singapura)
     10. Diyanet İşleri Başkanlığı (Turkey)
-- **Juristic Madhab Selection:** Standard (Shafi\'i, Maliki, Hanbali - 1x shadow) and Hanafi (2x shadow).
+- **Juristic Madhab Selection:** Standard (Shafi, Maliki, Hanbali - 1x shadow) and Hanafi (2x shadow).
 - **High-Latitude Sun Angle Rules:** Angle-Based, Middle of the Night (1/2 Night), and One-Seventh Night rules for polar/extreme latitudes.
 
 ### ⏱ Ergonomic Live Dashboard & Rollover Engine
@@ -77,3 +77,10 @@ Designed with a sleek, low-strain dark tactical aesthetic, the application provi
    ```bash
    git clone -b android https://github.com/baqwas/awkat-alsalah.git
    cd awkat-alsalah
+   ```
+
+## License and Copyright
+
+Copyright © 2026 **Reza Wajih**.
+
+This project is licensed under the **MIT License** - see the [LICENSE](LICENSE) file for complete details.

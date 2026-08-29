@@ -1,7 +1,6 @@
 package com.parkcircus.prayerapp.ui.components
 
 import android.annotation.SuppressLint
-import android.graphics.Bitmap
 import android.view.ViewGroup
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
@@ -213,7 +212,6 @@ fun OpenStreetMapComposeView(
                     domStorageEnabled = true
                     loadWithOverviewMode = true
                     useWideViewPort = true
-                    databaseEnabled = true
                     cacheMode = WebSettings.LOAD_DEFAULT
                     mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
                     userAgentString = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36 AwkatAlsalah"

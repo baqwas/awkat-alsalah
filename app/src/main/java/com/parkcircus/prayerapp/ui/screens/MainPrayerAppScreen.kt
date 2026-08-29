@@ -200,7 +200,6 @@ fun MainPrayerAppScreen(
             }
         },
         bottomBar = {
-            // --- Custom Bottom Navigation Toolbar Matching Web Prototype ---
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -227,7 +226,9 @@ fun MainPrayerAppScreen(
                                         AppNavTab.PARAMS -> showParamsDialog = true
                                         AppNavTab.ABOUT -> showAboutDialog = true
                                         AppNavTab.ALERTS -> showParamsDialog = true
-                                        else -> {}
+                                        AppNavTab.HUB -> {}
+                                        AppNavTab.MAP -> {}
+                                        AppNavTab.JNI -> {}
                                     }
                                 }
                                 .padding(horizontal = 8.dp, vertical = 4.dp)
@@ -334,7 +335,7 @@ fun MainPrayerAppScreen(
                     }
                 }
 
-                // --- 2. Upcoming Obligatory Timer Hero Card (Directly below Watch) ---
+                // --- 2. Upcoming Obligatory Timer Hero Card ---
                 schedule?.nextPrayer?.let { next ->
                     item {
                         val nextIcon = when (next.name) {
@@ -344,7 +345,6 @@ fun MainPrayerAppScreen(
                             PrayerName.ASR -> "⌛"
                             PrayerName.MAGHRIB -> "🌆"
                             PrayerName.ISHA -> "🌌"
-                            else -> "✨"
                         }
 
                         Box(
@@ -403,12 +403,18 @@ fun MainPrayerAppScreen(
                                     )
                                 }
 
-                                val diff = maxOf(0L, next.time.time - (currentTime + ntpOffset))
+                                val nowMs = currentTime + ntpOffset
+                                val diff = maxOf(0L, next.time.time - nowMs)
                                 val totalSec = diff / 1000
                                 val hrs = totalSec / 3600
                                 val mins = (totalSec % 3600) / 60
                                 val secs = totalSec % 60
-                                val timerFormatted = if (hrs > 0) "in ${hrs}h ${mins}m ${secs}s" else "in ${mins}m ${secs}s"
+
+                                val timerFormatted = if (hrs > 0) {
+                                    "in ${hrs}h ${mins}m ${secs}s"
+                                } else {
+                                    "in ${mins}m ${secs}s"
+                                }
 
                                 Text(
                                     text = timerFormatted,
@@ -518,7 +524,7 @@ fun MainPrayerAppScreen(
                     )
                 }
 
-                // --- 7. Location Banner (Moved Below MoonPhaseCard) ---
+                // --- 7. Location Banner (Below Moon Phase) ---
                 item {
                     Row(
                         modifier = Modifier
@@ -564,7 +570,7 @@ fun MainPrayerAppScreen(
                     }
                 }
 
-                // --- 8. Active Starting Basis Card (Moved Below MoonPhaseCard) ---
+                // --- 8. Active Starting Basis Card (Below Moon Phase) ---
                 item {
                     Box(
                         modifier = Modifier

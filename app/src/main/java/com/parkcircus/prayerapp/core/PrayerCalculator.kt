@@ -89,13 +89,14 @@ object PrayerCalculator {
         longitude: Double,
         method: CalculationMethod,
         madhab: Madhab,
-        highLatRule: HighLatitudeRule
+        highLatRule: HighLatitudeRule,
+        timeZone: TimeZone = TimeZone.getDefault()
     ): RawPrayerTimes {
-        val cal = Calendar.getInstance(TimeZone.getDefault()).apply { time = date }
+        val cal = Calendar.getInstance(timeZone).apply { time = date }
         val year = cal.get(Calendar.YEAR)
         val month = cal.get(Calendar.MONTH) + 1
         val day = cal.get(Calendar.DAY_OF_MONTH)
-        val timezoneOffsetHours = cal.timeZone.getOffset(date.time) / 3600000.0
+        val timezoneOffsetHours = timeZone.getOffset(date.time) / 3600000.0
 
         val jd = getJulianDay(year, month, day, 12.0)
         val (declination, eqTime) = computeSolarParameters(jd)
@@ -136,8 +137,10 @@ object PrayerCalculator {
             val m = ((totalSeconds % 3600) / 60).toInt()
             val s = (totalSeconds % 60).toInt()
 
-            val c = Calendar.getInstance(cal.timeZone).apply {
-                time = date
+            val c = Calendar.getInstance(timeZone).apply {
+                set(Calendar.YEAR, year)
+                set(Calendar.MONTH, month - 1)
+                set(Calendar.DAY_OF_MONTH, day)
                 set(Calendar.HOUR_OF_DAY, h)
                 set(Calendar.MINUTE, m)
                 set(Calendar.SECOND, s)

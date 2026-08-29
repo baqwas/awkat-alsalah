@@ -52,7 +52,7 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
     )
 
     val moonPhase = MutableStateFlow(MoonPhaseCalculator.calculate(Date()))
-    val qiblaInfo = MutableStateFlow(QiblaInfo(bearing = 281.5, distanceKm = 4850.0))
+    val qiblaInfo = MutableStateFlow(com.parkcircus.prayerapp.data.model.QiblaInfo(bearing = 280.9, distanceKm = 4850.0))
     val currentSchedule = MutableStateFlow<PrayerSchedule?>(null)
 
     val savedLocations = MutableStateFlow<List<SavedLocation>>(
