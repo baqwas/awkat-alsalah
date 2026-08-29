@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- App Identity -->
+    <string name="app_name">Awkat Al-Salah</string>
+    <string name="app_tagline">Precision Solar Ephemeris &amp; Islamic Prayer Engine</string>
+    <string name="selected_location">Selected Location</string>
+
+    <!-- Navigation Tabs -->
+    <string name="tab_prayers">Prayers</string>
+    <string name="tab_map">Map</string>
+    <string name="tab_qibla">Qibla</string>
+    <string name="tab_settings">Settings</string>
+
+    <!-- Prayer Names -->
+    <string name="prayer_imsak">Imsak</string>
+    <string name="prayer_fajr">Fajr</string>
+    <string name="prayer_sunrise">Sunrise</string>
+    <string name="prayer_dhuhr">Dhuhr</string>
+    <string name="prayer_asr">Asr</string>
+    <string name="prayer_sunset">Sunset</string>
+    <string name="prayer_maghrib">Maghrib</string>
+    <string name="prayer_isha">Isha</string>
+    <string name="prayer_midnight">Midnight</string>
+    <string name="prayer_qiyam">Qiyam</string>
+
+    <!-- Time & Status -->
+    <string name="next_prayer">Next Prayer</string>
+    <string name="time_remaining">Remaining</string>
+    <string name="passed">Passed</string>
+    <string name="today">Today</string>
+    <string name="tomorrow">Tomorrow</string>
+    <string name="qibla_heading">Qibla Heading</string>
+    <string name="qibla_distance">Distance to Mecca</string>
+
+    <!-- Calculation Methods -->
+    <string name="method_mwl">Muslim World League</string>
+    <string name="method_isna">Islamic Society of North America (ISNA)</string>
+    <string name="method_egypt">Egyptian General Authority of Survey</string>
+    <string name="method_makkah">Umm al-Qura University, Makkah</string>
+    <string name="method_karachi">University of Islamic Sciences, Karachi</string>
+    <string name="method_tehran">Institute of Geophysics, University of Tehran</string>
+    <string name="method_jafari">Shia Ithna Ashari (Leva Institute, Qum)</string>
+    <string name="method_gulf">Gulf 90-Minute Fixed Window</string>
+
+    <!-- Madhab (Asr) -->
+    <string name="madhab_shafi">Standard (Shafi\'i, Maliki, Hanbali, Ja\'fari)</string>
+    <string name="madhab_hanafi">Hanafi School (2x Shadow)</string>
+
+    <!-- High Latitude Rules -->
+    <string name="high_lat_middle">Middle of the Night (½)</string>
+    <string name="high_lat_seventh">One-Seventh of the Night (1/7)</string>
+    <string name="high_lat_angle">Angle-Based Approximation</string>
+
+    <!-- Map & Saved Locations -->
+    <string name="map_snap_gps">Snap to GPS</string>
+    <string name="map_center_location">Location</string>
+    <string name="map_center_kaaba">Kaaba</string>
+    <string name="map_fit_route">Fit Full Qibla Route</string>
+    <string name="map_selected_location_popup">Selected Location</string>
+    <string name="saved_locations_title">Saved Locations</string>
+    <string name="save_to_places">Save to Places</string>
+    <string name="saved_in_places">Saved in Places</string>
+    <string name="delete_location">Delete Location</string>
+    <string name="search_location_hint">Search city, address, or landmark…</string>
+</resources>

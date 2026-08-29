@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+  <!-- Outer Golden Glow Ring -->
+  <path
+      android:pathData="M54,28 A26,26 0 1,0 54,80 A26,26 0 1,0 54,28 Z"
+      android:strokeColor="#44FBBF24"
+      android:strokeWidth="1.5"
+      android:fillColor="#00000000" />
+
+  <!-- Mosque Dome Silhouette -->
+  <path
+      android:fillColor="#FF10B981"
+      android:pathData="M38,76 C38,64 45,55 54,52 C63,55 70,64 70,76 Z" />
+
+  <path
+      android:fillColor="#FF34D399"
+      android:pathData="M42,76 C42,66 47,58 54,55 C61,58 66,66 66,76 Z" />
+
+  <!-- Center Archway Portal -->
+  <path
+      android:fillColor="#FF041814"
+      android:pathData="M50,76 L50,67 C50,64 58,64 58,67 L58,76 Z" />
+
+  <!-- Left Minaret Tower -->
+  <path
+      android:fillColor="#FF34D399"
+      android:pathData="M34,76 L34,50 L37,50 L37,76 Z M33,50 L38,50 L35.5,44 Z M35.5,44 L35.5,41"
+      android:strokeColor="#FF34D399"
+      android:strokeWidth="0.8" />
+
+  <!-- Right Minaret Tower -->
+  <path
+      android:fillColor="#FF34D399"
+      android:pathData="M71,76 L71,50 L74,50 L74,76 Z M70,50 L75,50 L72.5,44 Z M72.5,44 L72.5,41"
+      android:strokeColor="#FF34D399"
+      android:strokeWidth="0.8" />
+
+  <!-- Golden Hilal (Crescent Moon) -->
+  <path
+      android:fillColor="#FFFBBF24"
+      android:pathData="M59,32 C54.5,32 50.5,35 49,39.5 C47.5,44 49,49 53,52 C50,51 47,48 46.5,44.5 C46,40.5 48.5,36 52.5,33.5 C54.5,32.2 57,31.8 59,32 Z" />
+
+  <!-- Golden Star / Sparkle of Guidance -->
+  <path
+      android:fillColor="#FFFDE047"
+      android:pathData="M60,38 L61.5,41 L64.5,41.5 L62,43.5 L63,46.5 L60,44.5 L57,46.5 L58,43.5 L55.5,41.5 L58.5,41 Z" />
+
+  <!-- Qibla Compass Needle Indicator -->
+  <path
+      android:fillColor="#FFFBBF24"
+      android:pathData="M54,26 L56.5,31 L54,30 L51.5,31 Z" />
+</vector>
