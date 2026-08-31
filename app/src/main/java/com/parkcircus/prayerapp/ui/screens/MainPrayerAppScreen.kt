@@ -32,6 +32,8 @@ import androidx.compose.ui.unit.sp
 import com.parkcircus.prayerapp.PrayerViewModel
 import com.parkcircus.prayerapp.data.model.CalculationMethod
 import com.parkcircus.prayerapp.data.model.Madhab
+import com.parkcircus.prayerapp.ui.components.ActiveParametersCard
+import com.parkcircus.prayerapp.ui.components.LocationBasisCard
 import com.parkcircus.prayerapp.ui.components.MoonPhaseCard
 import com.parkcircus.prayerapp.ui.dialogs.*
 import java.text.SimpleDateFormat
@@ -351,6 +353,7 @@ fun MainPrayerAppScreen(
     val calcMethod by viewModel.calcMethod.collectAsState()
     val asrMadhab by viewModel.asrMadhab.collectAsState()
     val prayerAlerts by viewModel.prayerAlerts.collectAsState()
+    val batterySaver by viewModel.batterySaver.collectAsState()
 
     var selectedNav by remember { mutableStateOf("Hub") }
     var showCalculationDialog by remember { mutableStateOf(false) }
@@ -361,6 +364,7 @@ fun MainPrayerAppScreen(
     var showUserGuideDialog by remember { mutableStateOf(false) }
     var showAboutDialog by remember { mutableStateOf(false) }
     var showMapScreen by remember { mutableStateOf(false) }
+    var showTravelScreen by remember { mutableStateOf(false) }
     var use24Hour by remember { mutableStateOf(true) }
 
     val (gregorianDate, hijriDate) = remember(currentTime) {
@@ -412,6 +416,7 @@ fun MainPrayerAppScreen(
 
     val navItems = listOf(
         BottomNavItem("Hub", "Hub", Icons.Default.Home),
+        BottomNavItem("Travel", "Travel", Icons.Default.Flight),
         BottomNavItem("Alerts", "Alerts", Icons.Default.Notifications),
         BottomNavItem("Map", "Map", Icons.Default.Map),
         BottomNavItem("Range", "Range", Icons.Default.DateRange),
@@ -422,6 +427,9 @@ fun MainPrayerAppScreen(
 
     LaunchedEffect(selectedNav) {
         when (selectedNav) {
+            "Travel" -> {
+                showTravelScreen = true
+            }
             "Alerts" -> {
                 showAlertsDialog = true
                 selectedNav = "Hub"
@@ -466,37 +474,71 @@ fun MainPrayerAppScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text(
-                            text = "AwkatAlsalah",
-                            fontWeight = FontWeight.Black,
-                            fontSize = 18.sp,
-                            color = Color(0xFFEEFBFF),
-                            fontFamily = FontFamily.Monospace
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(7.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(30.dp)
+                                    .background(Color(0xFF063B35), CircleShape)
+                                    .border(1.dp, Color(0xFF00D6A3), CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    Icons.Default.NightsStay,
+                                    contentDescription = "Moon phase",
+                                    tint = Color(0xFF7AF7C3),
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                            Text(
+                                text = "AwkatAlsalah",
+                                fontWeight = FontWeight.Black,
+                                fontSize = 18.sp,
+                                color = Color(0xFFEEFBFF),
+                                fontFamily = FontFamily.Monospace
+                            )
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                             IconButton(
                                 onClick = { showTabulationDialog = true },
                                 modifier = Modifier
                                     .size(30.dp)
-                                    .background(Color(0xFF1F2937), CircleShape)
+                                    .background(Color(0xFF4A2700), CircleShape)
+                                    .border(1.dp, Color(0xFFFBBF24), CircleShape)
                             ) {
-                                Icon(Icons.Default.DateRange, contentDescription = "Range", tint = Color(0xFFFBBF24), modifier = Modifier.size(17.dp))
+                                Icon(Icons.Default.DateRange, contentDescription = "Range", tint = Color(0xFFFFD166), modifier = Modifier.size(17.dp))
                             }
                             IconButton(
                                 onClick = { showAlertsDialog = true },
                                 modifier = Modifier
                                     .size(30.dp)
-                                    .background(Color(0xFF1E3A5F), CircleShape)
+                                    .background(Color(0xFF073B66), CircleShape)
+                                    .border(1.dp, Color(0xFF38BDF8), CircleShape)
                             ) {
-                                Icon(Icons.Default.Notifications, contentDescription = "Alerts", tint = Color(0xFF60A5FA), modifier = Modifier.size(17.dp))
+                                Icon(Icons.Default.NotificationsActive, contentDescription = "Alerts", tint = Color(0xFF7DD3FC), modifier = Modifier.size(17.dp))
                             }
                             IconButton(
                                 onClick = { showCalculationDialog = true },
                                 modifier = Modifier
                                     .size(30.dp)
-                                    .background(Color(0xFF083A2D), CircleShape)
+                                    .background(Color(0xFF064E3B), CircleShape)
+                                    .border(1.dp, Color(0xFF34D399), CircleShape)
                             ) {
-                                Icon(Icons.Default.Settings, contentDescription = "Params", tint = Color(0xFF34D399), modifier = Modifier.size(17.dp))
+                                Icon(Icons.Default.Tune, contentDescription = "Params", tint = Color(0xFF6EE7B7), modifier = Modifier.size(17.dp))
+                            }
+                            IconButton(
+                                onClick = {
+                                    showTravelScreen = true
+                                    selectedNav = "Travel"
+                                },
+                                modifier = Modifier
+                                    .size(30.dp)
+                                    .background(Color(0xFF075985), CircleShape)
+                                    .border(1.dp, Color(0xFF22D3EE), CircleShape)
+                            ) {
+                                Icon(Icons.Default.Flight, contentDescription = "Travel", tint = Color(0xFF67E8F9), modifier = Modifier.size(17.dp))
                             }
                         }
                     }
@@ -546,7 +588,7 @@ fun MainPrayerAppScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     navItems.forEach { item ->
-                        val selected = item.key == "Hub"
+                        val selected = item.key == selectedNav
                         Column(
                             modifier = Modifier
                                 .weight(1f)
@@ -592,7 +634,147 @@ fun MainPrayerAppScreen(
             .padding(horizontal = 12.dp, vertical = 6.dp)
             .verticalScroll(rememberScrollState())
 
-        if (showMapScreen) {
+        if (showTravelScreen) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+                    .background(Color(0xFF020B16))
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(
+                        text = "TRAVEL & LOCATION",
+                        color = Color(0xFF8FA9C6),
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Black,
+                        letterSpacing = 1.2.sp
+                    )
+                    Text(
+                        text = "Calculation Basis",
+                        color = Color.White,
+                        fontSize = 24.sp,
+                        fontWeight = FontWeight.Black
+                    )
+                    Text(
+                        text = "Set the place and calculation settings used for every prayer time.",
+                        color = Color(0xFF9CB0C9),
+                        fontSize = 12.sp
+                    )
+                    LocationBasisCard(
+                        placeName = placeName,
+                        lat = lat,
+                        lng = lng,
+                        onClick = { showLocationDialog = true }
+                    )
+                    ActiveParametersCard(
+                        methodName = CalculationMethod.fromId(calcMethod).displayName,
+                        madhabName = Madhab.fromId(asrMadhab).displayName,
+                        onClick = { showCalculationDialog = true }
+                    )
+                    Card(
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFF0B162C)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    Icons.Default.BatterySaver,
+                                    contentDescription = null,
+                                    tint = Color(0xFF67E8F9),
+                                    modifier = Modifier.size(22.dp)
+                                )
+                                Spacer(Modifier.width(10.dp))
+                                Column {
+                                    Text(
+                                        text = "Battery saver",
+                                        color = Color.White,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        text = if (batterySaver) "Clock refreshes every minute" else "Live second-by-second clock",
+                                        color = Color(0xFF9CB0C9),
+                                        fontSize = 10.sp
+                                    )
+                                }
+                            }
+                            Switch(
+                                checked = batterySaver,
+                                onCheckedChange = viewModel::setBatterySaver,
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = Color(0xFF062E2A),
+                                    checkedTrackColor = Color(0xFF34D399),
+                                    uncheckedThumbColor = Color(0xFFB7C8DB),
+                                    uncheckedTrackColor = Color(0xFF26384D)
+                                )
+                            )
+                        }
+                    }
+                    Card(
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFF0B162C)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = "Travel mode",
+                                color = Color(0xFF67E8F9),
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "Changing location recalculates prayer times, Qibla bearing, twilight rules, and the local calendar.",
+                                color = Color(0xFFB7C8DB),
+                                fontSize = 11.sp,
+                                lineHeight = 16.sp
+                            )
+                            Button(
+                                onClick = { showLocationDialog = true },
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF087EA4)),
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Icon(Icons.Default.LocationOn, contentDescription = null, modifier = Modifier.size(17.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Choose location", fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+                IconButton(
+                    onClick = {
+                        showTravelScreen = false
+                        selectedNav = "Hub"
+                    },
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(10.dp)
+                        .background(Color(0xFF0B132B), CircleShape)
+                        .border(1.dp, Color(0xFF2DD4BF), CircleShape)
+                ) {
+                    Icon(Icons.Default.Close, contentDescription = "Close travel", tint = Color.White)
+                }
+            }
+        } else if (showMapScreen) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -1105,6 +1287,24 @@ fun MainPrayerAppScreen(
                         }
                     }
                 }
+
+                MoonPhaseCard(
+                    epochMs = currentTime,
+                    hijriDateStr = hijriDate
+                )
+
+                LocationBasisCard(
+                    placeName = placeName,
+                    lat = lat,
+                    lng = lng,
+                    onClick = { showLocationDialog = true }
+                )
+
+                ActiveParametersCard(
+                    methodName = CalculationMethod.fromId(calcMethod).displayName,
+                    madhabName = Madhab.fromId(asrMadhab).displayName,
+                    onClick = { showCalculationDialog = true }
+                )
             }
         }
     }

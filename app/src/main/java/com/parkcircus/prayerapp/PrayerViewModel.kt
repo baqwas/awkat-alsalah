@@ -38,6 +38,9 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application),
     private val _ntpStatus = MutableStateFlow("Synced")
     val ntpStatus: StateFlow<String> = _ntpStatus.asStateFlow()
 
+    private val _batterySaver = MutableStateFlow(prefs.getBoolean("battery_saver", false))
+    val batterySaver: StateFlow<Boolean> = _batterySaver.asStateFlow()
+
     // Location State
     private val _latitude = MutableStateFlow(prefs.getFloat("saved_lat", 21.4225f).toDouble())
     val latitude: StateFlow<Double> = _latitude.asStateFlow()
@@ -138,9 +141,14 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application),
         viewModelScope.launch {
             while (true) {
                 _currentTime.value = System.currentTimeMillis() + _ntpOffset.value
-                delay(1000)
+                delay(if (_batterySaver.value) 60_000L else 1_000L)
             }
         }
+    }
+
+    fun setBatterySaver(enabled: Boolean) {
+        _batterySaver.value = enabled
+        prefs.edit().putBoolean("battery_saver", enabled).apply()
     }
 
     fun syncNtpTime() {

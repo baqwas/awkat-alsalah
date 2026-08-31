@@ -138,19 +138,43 @@ fun MoonPhaseCard(
                     Canvas(modifier = Modifier.fillMaxSize()) {
                         val center = Offset(size.width / 2f, size.height / 2f)
                         val radius = size.minDimension / 2f
-                        val lit = moonData.illumination / 100f
-                        val shadowOffset = radius * (1.0f - lit) * 1.15f
-
+                        val phaseRatio = moonData.ageDays / 29.530588853
+                        val phaseAngle = phaseRatio * 2.0 * Math.PI
                         drawCircle(
-                            color = Color(0xFFF8D76A),
+                            color = Color(0xFF111827),
                             radius = radius,
                             center = center
                         )
 
+                        val litPath = androidx.compose.ui.graphics.Path()
+                        val samples = 48
+                        val waxing = phaseRatio <= 0.5
+                        for (index in 0..samples) {
+                            val y = -radius + (2f * radius * index / samples)
+                            val normalizedY = (y / radius).coerceIn(-1f, 1f)
+                            val edge = kotlin.math.sqrt((1f - normalizedY * normalizedY).coerceAtLeast(0f)) * radius
+                            val terminator = edge * kotlin.math.cos(phaseAngle).toFloat()
+                            val x = if (waxing) terminator else -terminator
+                            if (index == 0) {
+                                litPath.moveTo(center.x + x, center.y + y)
+                            } else {
+                                litPath.lineTo(center.x + x, center.y + y)
+                            }
+                        }
+                        for (index in samples downTo 0) {
+                            val y = -radius + (2f * radius * index / samples)
+                            val normalizedY = (y / radius).coerceIn(-1f, 1f)
+                            val edge = kotlin.math.sqrt((1f - normalizedY * normalizedY).coerceAtLeast(0f)) * radius
+                            val x = if (waxing) edge else -edge
+                            litPath.lineTo(center.x + x, center.y + y)
+                        }
+                        litPath.close()
+                        drawPath(litPath, color = Color(0xFFF8D76A))
+
                         drawCircle(
-                            color = Color(0xFF0E1727),
-                            radius = radius * 0.97f,
-                            center = Offset(center.x + shadowOffset, center.y)
+                            color = Color(0xFFFFE7A3).copy(alpha = 0.18f),
+                            radius = radius * 0.9f,
+                            center = Offset(center.x - radius * 0.18f, center.y - radius * 0.2f)
                         )
                     }
                 }
