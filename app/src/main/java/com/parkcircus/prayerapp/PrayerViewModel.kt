@@ -2,229 +2,425 @@ package com.parkcircus.prayerapp
 
 import android.app.Application
 import android.content.Context
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
+import android.media.MediaPlayer
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.parkcircus.prayerapp.core.MoonPhaseCalculator
-import com.parkcircus.prayerapp.core.PrayerCalculator
-import com.parkcircus.prayerapp.core.QiblaCalculator
+import com.parkcircus.prayerapp.core.HijriCalendarEngine
 import com.parkcircus.prayerapp.data.model.*
-import kotlinx.coroutines.Job
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.net.DatagramPacket
+import java.net.DatagramSocket
+import java.net.InetAddress
 import java.text.SimpleDateFormat
 import java.util.*
-import kotlin.math.abs
-import kotlin.time.Duration.Companion.seconds
+import kotlin.math.*
 
-data class PrayerAlertSetting(
-    val prayerKey: String,
-    val enabled: Boolean = true,
-    val soundUri: String? = null
-)
+class PrayerViewModel(application: Application) : AndroidViewModel(application), SensorEventListener {
 
-class PrayerViewModel(application: Application) : AndroidViewModel(application) {
+    private val prefs = application.getSharedPreferences("awkat_alsalah_prefs", Context.MODE_PRIVATE)
 
-    private val prefs = application.getSharedPreferences("awkat_prefs", Context.MODE_PRIVATE)
+    // Clock & NTP State
+    private val _currentTime = MutableStateFlow(System.currentTimeMillis())
+    val currentTime: StateFlow<Long> = _currentTime.asStateFlow()
 
-    val latitude = MutableStateFlow(prefs.getString("lat", "22.5411")?.toDoubleOrNull() ?: 22.5411)
-    val longitude = MutableStateFlow(prefs.getString("lng", "88.3639")?.toDoubleOrNull() ?: 88.3639)
-    val placeName = MutableStateFlow(prefs.getString("place_name", "Park Circus, Kolkata") ?: "Park Circus, Kolkata")
+    private val _ntpOffset = MutableStateFlow(prefs.getLong("saved_ntp_offset", 0L))
+    val ntpOffset: StateFlow<Long> = _ntpOffset.asStateFlow()
 
-    val currentTime = MutableStateFlow(System.currentTimeMillis())
-    val ntpOffset = MutableStateFlow(0L)
-    val calcMethod = MutableStateFlow(CalculationMethod.KARACHI)
-    val asrMadhab = MutableStateFlow(Madhab.HANAFI)
-    val highLatRule = MutableStateFlow(HighLatitudeRule.ANGLE_BASED)
+    private val _ntpStatus = MutableStateFlow("Synced")
+    val ntpStatus: StateFlow<String> = _ntpStatus.asStateFlow()
 
-    val prayerAlerts = MutableStateFlow<Map<String, PrayerAlertSetting>>(
-        mapOf(
-            "fajr" to PrayerAlertSetting("fajr", enabled = true),
-            "sunrise" to PrayerAlertSetting("sunrise", enabled = false),
-            "dhuhr" to PrayerAlertSetting("dhuhr", enabled = true),
-            "asr" to PrayerAlertSetting("asr", enabled = true),
-            "maghrib" to PrayerAlertSetting("maghrib", enabled = true),
-            "isha" to PrayerAlertSetting("isha", enabled = true)
-        )
+    // Location State
+    private val _latitude = MutableStateFlow(prefs.getFloat("saved_lat", 21.4225f).toDouble())
+    val latitude: StateFlow<Double> = _latitude.asStateFlow()
+
+    private val _longitude = MutableStateFlow(prefs.getFloat("saved_lng", 39.8262f).toDouble())
+    val longitude: StateFlow<Double> = _longitude.asStateFlow()
+
+    private val _placeName = MutableStateFlow(
+        prefs.getString("saved_place_name", "Al-Masjid al-Haram, Mecca, Saudi Arabia") ?: "Al-Masjid al-Haram, Mecca, Saudi Arabia"
     )
+    val placeName: StateFlow<String> = _placeName.asStateFlow()
 
-    val moonPhase = MutableStateFlow(MoonPhaseCalculator.calculate(Date()))
-    val qiblaInfo = MutableStateFlow(com.parkcircus.prayerapp.data.model.QiblaInfo(bearing = 280.9, distanceKm = 4850.0))
-    val currentSchedule = MutableStateFlow<PrayerSchedule?>(null)
+    // Calculation Parameters
+    private val _calcMethod = MutableStateFlow(prefs.getInt("saved_calc_method", 0))
+    val calcMethod: StateFlow<Int> = _calcMethod.asStateFlow()
 
-    val savedLocations = MutableStateFlow<List<SavedLocation>>(
-        listOf(
-            SavedLocation("kolkata", "Park Circus, Kolkata", 22.5411, 88.3639, isFavorite = true),
-            SavedLocation("makkah", "Masjid al-Haram, Makkah", 21.4225, 39.8262, isFavorite = true),
-            SavedLocation("madinah", "Al-Masjid an-Nabawi, Madinah", 24.4672, 39.6111),
-            SavedLocation("jerusalem", "Al-Aqsa Mosque, Jerusalem", 31.7761, 35.2358),
-            SavedLocation("london", "London Central Mosque, UK", 51.5284, -0.1663),
-            SavedLocation("seattle", "Seattle, WA, USA", 47.6062, -122.3321)
-        )
-    )
+    private val _asrMadhab = MutableStateFlow(prefs.getInt("saved_asr_madhab", 1))
+    val asrMadhab: StateFlow<Int> = _asrMadhab.asStateFlow()
 
-    private var liveTimerJob: Job? = null
+    // Sensors
+    private val sensorManager = application.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
+    private val magSensor = sensorManager?.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD)
+    private val accelSensor = sensorManager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+
+    private val _rawMagX = MutableStateFlow(0f)
+    val rawMagX: StateFlow<Float> = _rawMagX.asStateFlow()
+
+    private val _rawMagY = MutableStateFlow(0f)
+    val rawMagY: StateFlow<Float> = _rawMagY.asStateFlow()
+
+    private val _rawMagZ = MutableStateFlow(0f)
+    val rawMagZ: StateFlow<Float> = _rawMagZ.asStateFlow()
+
+    private val _magAccuracy = MutableStateFlow(0)
+    val magAccuracy: StateFlow<Int> = _magAccuracy.asStateFlow()
+
+    // Alerts
+    private val _prayerAlerts = MutableStateFlow<Map<String, PrayerAlertSetting>>(emptyMap())
+    val prayerAlerts: StateFlow<Map<String, PrayerAlertSetting>> = _prayerAlerts.asStateFlow()
+
+    private var mediaPlayer: MediaPlayer? = null
 
     init {
-        refreshCalculations()
-        startLiveTimer()
+        loadSavedAlerts()
+        startClockTicker()
+        syncNtpTime()
+    }
+
+    private fun loadSavedAlerts() {
+        val defaultAlerts = mapOf(
+            "fajr" to PrayerAlertSetting(
+                id = "fajr",
+                name = "Fajr",
+                icon = "🌅",
+                enabled = prefs.getBoolean("alert_fajr", true),
+                sound = prefs.getString("sound_fajr", "makkah_adhan") ?: "makkah_adhan"
+            ),
+            "sunrise" to PrayerAlertSetting(
+                id = "sunrise",
+                name = "Sunrise",
+                icon = "☀️",
+                enabled = prefs.getBoolean("alert_sunrise", false),
+                sound = prefs.getString("sound_sunrise", "soft_beep") ?: "soft_beep"
+            ),
+            "dhuhr" to PrayerAlertSetting(
+                id = "dhuhr",
+                name = "Dhuhr",
+                icon = "☀️",
+                enabled = prefs.getBoolean("alert_dhuhr", true),
+                sound = prefs.getString("sound_dhuhr", "madinah_adhan") ?: "madinah_adhan"
+            ),
+            "asr" to PrayerAlertSetting(
+                id = "asr",
+                name = "Asr",
+                icon = "🌤️",
+                enabled = prefs.getBoolean("alert_asr", true),
+                sound = prefs.getString("sound_asr", "alaqsa_adhan") ?: "alaqsa_adhan"
+            ),
+            "maghrib" to PrayerAlertSetting(
+                id = "maghrib",
+                name = "Maghrib",
+                icon = "🌇",
+                enabled = prefs.getBoolean("alert_maghrib", true),
+                sound = prefs.getString("sound_maghrib", "makkah_adhan") ?: "makkah_adhan"
+            ),
+            "isha" to PrayerAlertSetting(
+                id = "isha",
+                name = "Isha",
+                icon = "🌌",
+                enabled = prefs.getBoolean("alert_isha", true),
+                sound = prefs.getString("sound_isha", "madinah_adhan") ?: "madinah_adhan"
+            )
+        )
+        _prayerAlerts.value = defaultAlerts
+    }
+
+    private fun startClockTicker() {
+        viewModelScope.launch {
+            while (true) {
+                _currentTime.value = System.currentTimeMillis() + _ntpOffset.value
+                delay(1000)
+            }
+        }
+    }
+
+    fun syncNtpTime() {
+        viewModelScope.launch(Dispatchers.IO) {
+            _ntpStatus.value = "Syncing..."
+            try {
+                val offset = fetchNtpOffset("time.google.com") ?: fetchNtpOffset("pool.ntp.org") ?: 0L
+                _ntpOffset.value = offset
+                prefs.edit().putLong("saved_ntp_offset", offset).apply()
+                _ntpStatus.value = "Synced"
+            } catch (e: Exception) {
+                _ntpStatus.value = "Local"
+            }
+        }
+    }
+
+    private fun fetchNtpOffset(ntpHost: String): Long? {
+        return try {
+            val socket = DatagramSocket()
+            socket.soTimeout = 3000
+            val address = InetAddress.getByName(ntpHost)
+            val buffer = ByteArray(48)
+            buffer[0] = 0x1B.toByte()
+
+            val request = DatagramPacket(buffer, buffer.size, address, 123)
+            val t0 = System.currentTimeMillis()
+            socket.send(request)
+
+            val response = DatagramPacket(buffer, buffer.size)
+            socket.receive(response)
+            val t3 = System.currentTimeMillis()
+            socket.close()
+
+            var seconds = 0L
+            for (i in 40..43) {
+                seconds = (seconds shl 8) or (buffer[i].toLong() and 0xFF)
+            }
+            val serverMillis = (seconds - 2208988800L) * 1000L
+            val roundTrip = t3 - t0
+            (serverMillis + (roundTrip / 2)) - t3
+        } catch (e: Exception) {
+            null
+        }
     }
 
     fun setLocation(lat: Double, lng: Double, name: String) {
-        latitude.value = lat
-        longitude.value = lng
-        placeName.value = name
+        updateLocation(lat, lng, name)
+    }
 
+    fun updateLocation(lat: Double, lng: Double, name: String) {
+        _latitude.value = lat
+        _longitude.value = lng
+        _placeName.value = name
         prefs.edit()
-            .putString("lat", lat.toString())
-            .putString("lng", lng.toString())
-            .putString("place_name", name)
+            .putFloat("saved_lat", lat.toFloat())
+            .putFloat("saved_lng", lng.toFloat())
+            .putString("saved_place_name", name)
             .apply()
-
-        val exists = savedLocations.value.any { abs(it.lat - lat) < 0.001 && abs(it.lng - lng) < 0.001 }
-        if (!exists) {
-            val newLoc = SavedLocation(
-                id = UUID.randomUUID().toString(),
-                name = name,
-                lat = lat,
-                lng = lng,
-                isFavorite = true
-            )
-            savedLocations.update { listOf(newLoc) + it }
-        }
-
-        refreshCalculations()
     }
 
-    fun refreshCalculations() {
-        viewModelScope.launch {
-            val qibla = QiblaCalculator.calculate(latitude.value, longitude.value)
-            qiblaInfo.value = qibla
+    fun updateCalculationParameters(methodId: Int, madhabId: Int) {
+        _calcMethod.value = methodId
+        _asrMadhab.value = madhabId
+        prefs.edit()
+            .putInt("saved_calc_method", methodId)
+            .putInt("saved_asr_madhab", madhabId)
+            .apply()
+    }
 
-            val schedule = calculatePrayerSchedule()
-            currentSchedule.value = schedule
-
-            val now = Date(currentTime.value + ntpOffset.value)
-            moonPhase.value = MoonPhaseCalculator.calculate(now)
+    fun togglePrayerAlert(prayerId: String, enabled: Boolean) {
+        val current = _prayerAlerts.value.toMutableMap()
+        current[prayerId]?.let {
+            current[prayerId] = it.copy(enabled = enabled)
+            _prayerAlerts.value = current
+            prefs.edit().putBoolean("alert_$prayerId", enabled).apply()
         }
     }
 
-    /**
-     * Accurately calculates today's prayer schedule with full midnight rollover support for tomorrow's Fajr
-     */
-    fun calculatePrayerSchedule(): PrayerSchedule {
-        val now = Date(currentTime.value + ntpOffset.value)
-        val rawTimes = PrayerCalculator.calculatePrayerTimes(
-            date = now,
-            latitude = latitude.value,
-            longitude = longitude.value,
-            method = calcMethod.value,
-            madhab = asrMadhab.value,
-            highLatRule = highLatRule.value
-        )
+    fun setPrayerAlertSound(prayerId: String, sound: String) {
+        val current = _prayerAlerts.value.toMutableMap()
+        current[prayerId]?.let {
+            current[prayerId] = it.copy(sound = sound)
+            _prayerAlerts.value = current
+            prefs.edit().putString("sound_$prayerId", sound).apply()
+        }
+    }
 
-        val items = listOf(
-            PrayerTimeItem(PrayerName.FAJR, rawTimes.fajr),
-            PrayerTimeItem(PrayerName.SUNRISE, rawTimes.sunrise),
-            PrayerTimeItem(PrayerName.DHUHR, rawTimes.dhuhr),
-            PrayerTimeItem(PrayerName.ASR, rawTimes.asr),
-            PrayerTimeItem(PrayerName.MAGHRIB, rawTimes.maghrib),
-            PrayerTimeItem(PrayerName.ISHA, rawTimes.isha)
-        )
-
-        // Find the next upcoming prayer from today's list
-        val upcomingToday = items.firstOrNull { it.time.after(now) }
-
-        val next: PrayerTimeItem
-        if (upcomingToday != null) {
-            next = upcomingToday
-        } else {
-            // All prayers for today have passed -> Calculate Tomorrow's Fajr
-            val tomorrowCal = Calendar.getInstance().apply {
-                time = now
-                add(Calendar.DAY_OF_YEAR, 1)
+    fun setAllPrayerAlerts(enabled: Boolean) {
+        val current = _prayerAlerts.value.toMutableMap()
+        current.keys.forEach { key ->
+            current[key]?.let {
+                current[key] = it.copy(enabled = enabled)
+                prefs.edit().putBoolean("alert_$key", enabled).apply()
             }
-            val tomorrowRawTimes = PrayerCalculator.calculatePrayerTimes(
-                date = tomorrowCal.time,
-                latitude = latitude.value,
-                longitude = longitude.value,
-                method = calcMethod.value,
-                madhab = asrMadhab.value,
-                highLatRule = highLatRule.value
-            )
-            next = PrayerTimeItem(PrayerName.FAJR, tomorrowRawTimes.fajr)
+        }
+        _prayerAlerts.value = current
+    }
+
+    fun startMagnetometerCalibration() {
+        sensorManager?.let { sm ->
+            magSensor?.let { sm.registerListener(this, it, SensorManager.SENSOR_DELAY_UI) }
+            accelSensor?.let { sm.registerListener(this, it, SensorManager.SENSOR_DELAY_UI) }
+        }
+    }
+
+    fun stopMagnetometerCalibration() {
+        sensorManager?.unregisterListener(this)
+    }
+
+    override fun onSensorChanged(event: SensorEvent?) {
+        if (event == null) return
+        if (event.sensor.type == Sensor.TYPE_MAGNETIC_FIELD) {
+            _rawMagX.value = event.values[0]
+            _rawMagY.value = event.values[1]
+            _rawMagZ.value = event.values[2]
+            _magAccuracy.value = event.accuracy
+        }
+    }
+
+    override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {
+        if (sensor?.type == Sensor.TYPE_MAGNETIC_FIELD) {
+            _magAccuracy.value = accuracy
+        }
+    }
+
+    fun calculatePrayerSchedule(
+        lat: Double,
+        lng: Double,
+        epochMs: Long,
+        methodParam: Any,
+        madhabParam: Any
+    ): List<PrayerScheduleItem> {
+        val methodId = when (methodParam) {
+            is CalculationMethod -> methodParam.id
+            is Int -> methodParam
+            else -> 0
+        }
+        val madhabId = when (madhabParam) {
+            is Madhab -> madhabParam.id
+            is Int -> madhabParam
+            else -> 1
         }
 
-        val diff = maxOf(0L, next.time.time - now.time)
-        val totalSec = diff / 1000
-        val hrs = totalSec / 3600
-        val mins = (totalSec % 3600) / 60
-        val secs = totalSec % 60
+        val cal = Calendar.getInstance().apply { timeInMillis = epochMs }
+        val dayOfYear = cal.get(Calendar.DAY_OF_YEAR)
 
-        val countdown = if (hrs > 0) {
-            String.format(Locale.US, "%dh %dm %ds", hrs, mins, secs)
-        } else {
-            String.format(Locale.US, "%dm %ds", mins, secs)
+        val b = (360.0 / 365.0) * (dayOfYear - 81) * (PI / 180.0)
+        val declination = 23.45 * sin(b)
+        val declRad = declination * (PI / 180.0)
+        val latRad = lat * (PI / 180.0)
+
+        val bEoT = (360.0 / 365.0) * (dayOfYear - 81) * (PI / 180.0)
+        val eot = 9.87 * sin(2 * bEoT) - 7.53 * cos(bEoT) - 1.5 * sin(bEoT)
+
+        val noonUtcHours = 12.0 - (lng / 15.0) - (eot / 60.0)
+
+        val fajrAngle = when (methodId) {
+            0 -> 18.5
+            1 -> 18.0
+            2 -> 15.0
+            3 -> 19.5
+            4 -> 18.0
+            5 -> 12.0
+            6 -> 18.0
+            7 -> 18.0
+            else -> 18.0
         }
 
-        return PrayerSchedule(
-            date = now,
-            items = items,
-            nextPrayer = next,
-            formattedNextCountdown = countdown
+        val ishaAngle = when (methodId) {
+            1 -> 17.0
+            2 -> 15.0
+            3 -> 17.5
+            4 -> 18.0
+            5 -> 12.0
+            6 -> 17.5
+            else -> 17.0
+        }
+
+        fun getHourAngle(altitudeDeg: Double): Double {
+            val altRad = altitudeDeg * (PI / 180.0)
+            val cosH = (sin(altRad) - sin(latRad) * sin(declRad)) / (cos(latRad) * cos(declRad))
+            val clamped = cosH.coerceIn(-1.0, 1.0)
+            return acos(clamped) * (180.0 / PI) / 15.0
+        }
+
+        val fajrHa = getHourAngle(-fajrAngle)
+        val sunriseHa = getHourAngle(-0.833)
+
+        val shadowMultiplier = if (madhabId == 2) 2.0 else 1.0
+        val asrAltRad = atan(1.0 / (shadowMultiplier + tan(abs(latRad - declRad))))
+        val asrAltDeg = asrAltRad * (180.0 / PI)
+        val asrHa = getHourAngle(asrAltDeg)
+
+        val fajrUtc = noonUtcHours - fajrHa
+        val sunriseUtc = noonUtcHours - sunriseHa
+        val dhuhrUtc = noonUtcHours + (2.0 / 60.0)
+        val asrUtc = noonUtcHours + asrHa
+        val maghribUtc = noonUtcHours + sunriseHa
+
+        val ishaUtc = when (methodId) {
+            0 -> maghribUtc + 1.5
+            7 -> maghribUtc + 1.5
+            else -> noonUtcHours + getHourAngle(-ishaAngle)
+        }
+
+        fun utcHoursToEpoch(hours: Double): Long {
+            val midnightCal = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
+                timeInMillis = epochMs
+                set(Calendar.HOUR_OF_DAY, 0)
+                set(Calendar.MINUTE, 0)
+                set(Calendar.SECOND, 0)
+                set(Calendar.MILLISECOND, 0)
+            }
+            return midnightCal.timeInMillis + (hours * 3600000.0).toLong()
+        }
+
+        val now = System.currentTimeMillis()
+
+        return listOf(
+            PrayerScheduleItem("Fajr", utcHoursToEpoch(fajrUtc), "🌅", utcHoursToEpoch(fajrUtc) < now),
+            PrayerScheduleItem("Sunrise", utcHoursToEpoch(sunriseUtc), "☀️", utcHoursToEpoch(sunriseUtc) < now),
+            PrayerScheduleItem("Dhuhr", utcHoursToEpoch(dhuhrUtc), "☀️", utcHoursToEpoch(dhuhrUtc) < now),
+            PrayerScheduleItem("Asr", utcHoursToEpoch(asrUtc), "🌤️", utcHoursToEpoch(asrUtc) < now),
+            PrayerScheduleItem("Maghrib", utcHoursToEpoch(maghribUtc), "🌇", utcHoursToEpoch(maghribUtc) < now),
+            PrayerScheduleItem("Isha", utcHoursToEpoch(ishaUtc), "🌌", utcHoursToEpoch(ishaUtc) < now)
         )
     }
 
-    fun getDualCalendarDates(): Pair<String, String> {
-        val now = Date(currentTime.value + ntpOffset.value)
-        val gregorianFmt = SimpleDateFormat("EEEE, d MMMM yyyy", Locale.getDefault())
-        val gregorianDate = gregorianFmt.format(now)
+    fun calculateQiblaCompass(lat: Double, lng: Double): QiblaInfo {
+        val meccaLat = 21.4225 * (PI / 180.0)
+        val meccaLng = 39.8262 * (PI / 180.0)
+        val userLat = lat * (PI / 180.0)
+        val userLng = lng * (PI / 180.0)
 
-        val hijriCal = Calendar.getInstance().apply { time = now }
-        val hijriDate = "${hijriCal.get(Calendar.DAY_OF_MONTH)} Rabiʻ I 1448 AH"
+        val dLng = meccaLng - userLng
+        val y = sin(dLng)
+        val x = cos(userLat) * tan(meccaLat) - sin(userLat) * cos(dLng)
+        var qiblaBearing = atan2(y, x) * (180.0 / PI)
+        qiblaBearing = (qiblaBearing + 360.0) % 360.0
 
-        return Pair(gregorianDate, hijriDate)
+        val dLat = meccaLat - userLat
+        val a = sin(dLat / 2).pow(2) + cos(userLat) * cos(meccaLat) * sin(dLng / 2).pow(2)
+        val c = 2 * atan2(sqrt(a), sqrt(1 - a))
+        val distanceKm = 6371.0 * c
+
+        return QiblaInfo(qiblaBearing, distanceKm)
     }
 
-    fun togglePrayerAlert(prayerKey: String, enabled: Boolean? = null) {
-        val key = prayerKey.lowercase()
-        prayerAlerts.update { map ->
-            val existing = map[key] ?: PrayerAlertSetting(key, enabled = true)
-            val newEnabled = enabled ?: !existing.enabled
-            map + (key to existing.copy(enabled = newEnabled))
-        }
+    fun getDualCalendarDates(epochMs: Long): Pair<String, String> {
+        return HijriCalendarEngine.getDualCalendarDates(epochMs)
     }
 
-    fun setCalculationMethod(method: CalculationMethod) {
-        calcMethod.value = method
-        refreshCalculations()
+    fun scheduleNotifications(context: Context, prayers: List<PrayerScheduleItem>) {
+        val soundPrefs = _prayerAlerts.value.mapValues { it.value.sound }
+        val enabledMap = _prayerAlerts.value.mapValues { it.value.enabled }
+        PrayerScheduler.scheduleAlarms(context, prayers, soundPrefs, enabledMap)
     }
 
-    fun setMadhab(madhab: Madhab) {
-        asrMadhab.value = madhab
-        refreshCalculations()
-    }
-
-    fun setHighLatitudeRule(rule: HighLatitudeRule) {
-        highLatRule.value = rule
-        refreshCalculations()
-    }
-
-    private fun startLiveTimer() {
-        liveTimerJob?.cancel()
-        liveTimerJob = viewModelScope.launch {
-            while (isActive) {
-                currentTime.value = System.currentTimeMillis()
-                currentSchedule.value = calculatePrayerSchedule()
-                delay(1.seconds)
+    fun playAdhanSample(context: Context, soundKey: String) {
+        try {
+            mediaPlayer?.release()
+            val resName = when (soundKey) {
+                "madinah_adhan" -> "azan2"
+                "alaqsa_adhan" -> "azan3"
+                else -> "azan1"
             }
+            val resId = context.resources.getIdentifier(resName, "raw", context.packageName)
+            if (resId != 0) {
+                mediaPlayer = MediaPlayer.create(context, resId)
+                mediaPlayer?.start()
+            }
+        } catch (e: Exception) {
+            // Graceful fallback
         }
     }
 
     override fun onCleared() {
-        liveTimerJob?.cancel()
+        super.onCleared()
+        stopMagnetometerCalibration()
+        mediaPlayer?.release()
+        mediaPlayer = null
     }
 }

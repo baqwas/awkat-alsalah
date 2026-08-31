@@ -4,12 +4,17 @@
     <string name="app_name">Awkat Al-Salah</string>
     <string name="app_tagline">Präzise Sonnenephemeriden &amp; Islamische Gebetsberechnung</string>
     <string name="selected_location">Ausgewählter Standort</string>
+    <string name="notification_channel_name">Gebetsbenachrichtigungen</string>
+    <string name="notification_channel_description">Wichtige Alarme für tägliche islamische Gebete und Adhan</string>
 
     <!-- Navigation Tabs -->
     <string name="tab_prayers">Gebete</string>
     <string name="tab_map">Karte</string>
     <string name="tab_qibla">Qibla</string>
     <string name="tab_settings">Einstellungen</string>
+    <string name="tab_alerts">Alarme</string>
+    <string name="tab_range">Bereich</string>
+    <string name="tab_about">Über</string>
 
     <!-- Prayer Names -->
     <string name="prayer_imsak">Imsak</string>
@@ -62,4 +67,10 @@
     <string name="saved_in_places">In Orten gespeichert</string>
     <string name="delete_location">Ort löschen</string>
     <string name="search_location_hint">Stadt, Adresse oder Sehenswürdigkeit suchen...</string>
+
+    <!-- Language Switcher -->
+    <string name="language">Sprache</string>
+    <string name="language_english">English</string>
+    <string name="language_german">Deutsch</string>
+    <string name="language_spanish">Español</string>
 </resources>

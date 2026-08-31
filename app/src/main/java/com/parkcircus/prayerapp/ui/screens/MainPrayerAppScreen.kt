@@ -1,133 +1,528 @@
 package com.parkcircus.prayerapp.ui.screens
 
+import android.os.Build
+import android.os.VibrationEffect
+import android.os.Vibrator
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.parkcircus.prayerapp.PrayerViewModel
-import com.parkcircus.prayerapp.data.model.PrayerName
-import com.parkcircus.prayerapp.ui.components.DistanceUnit
+import com.parkcircus.prayerapp.data.model.CalculationMethod
+import com.parkcircus.prayerapp.data.model.Madhab
 import com.parkcircus.prayerapp.ui.components.MoonPhaseCard
-import com.parkcircus.prayerapp.ui.components.QiblaCompassCard
-import com.parkcircus.prayerapp.ui.components.TabulatedHoursCard
-import com.parkcircus.prayerapp.ui.components.TabulatedPrayerItemData
 import com.parkcircus.prayerapp.ui.dialogs.*
 import java.text.SimpleDateFormat
-import java.util.*
+import java.util.Locale
+import java.util.Date
 
-enum class AppNavTab(val key: String, val title: String, val icon: String) {
-    HUB("hub", "HUB", "🕌"),
-    ALERTS("alerts", "ALERTS", "🔔"),
-    MAP("map", "MAP", "🗺️"),
-    RANGE("range", "RANGE", "📅"),
-    PARAMS("params", "PARAMS", "⚙️"),
-    ABOUT("about", "ABOUT", "ℹ️"),
-    JNI("jni", "JNI", "💻")
+private data class BottomNavItem(
+    val key: String,
+    val label: String,
+    val icon: androidx.compose.ui.graphics.vector.ImageVector,
+    val tint: Color = Color(0xFF8FB5FF)
+)
+
+private fun prayerEventIcon(name: String): androidx.compose.ui.graphics.vector.ImageVector = when (name.lowercase()) {
+    "fajr" -> Icons.Default.WbTwilight
+    "sunrise" -> Icons.Default.WbSunny
+    "dhuhr" -> Icons.Default.AccessTime
+    "asr" -> Icons.Default.FlashOn
+    "maghrib" -> Icons.Default.WbIncandescent
+    "isha" -> Icons.Default.NightsStay
+    else -> Icons.Default.Circle
+}
+
+private fun prayerEventColor(name: String): Color = when (name.lowercase()) {
+    "fajr" -> Color(0xFF9BE7D6)
+    "sunrise" -> Color(0xFFF9C74F)
+    "dhuhr" -> Color(0xFF7CCBFF)
+    "asr" -> Color(0xFFBBA9FF)
+    "maghrib" -> Color(0xFFFF9F6E)
+    "isha" -> Color(0xFF9AA7FF)
+    else -> Color(0xFF8FB5FF)
+}
+
+private fun isSunriseMarker(name: String): Boolean = name.equals("Sunrise", ignoreCase = true)
+
+private fun formatPrayerTime(epochMs: Long, use24Hour: Boolean): String {
+    val pattern = if (use24Hour) "HH:mm" else "hh:mm a"
+    return SimpleDateFormat(pattern, Locale.US).format(Date(epochMs))
+}
+
+private fun formatCountdownDuration(totalMinutes: Long): String {
+    if (totalMinutes <= 0L) return "Now"
+    val hours = totalMinutes / 60L
+    val minutes = totalMinutes % 60L
+    return if (hours > 0L) "${hours}h ${minutes}m" else "${minutes}m"
+}
+
+private fun getPrayerTimelineItems(prayers: List<com.parkcircus.prayerapp.data.model.PrayerScheduleItem>): List<com.parkcircus.prayerapp.data.model.PrayerScheduleItem> =
+    prayers.filterNot { isSunriseMarker(it.name) }
+
+private fun getCurrentPrayerEvent(
+    prayers: List<com.parkcircus.prayerapp.data.model.PrayerScheduleItem>,
+    now: Long
+): com.parkcircus.prayerapp.data.model.PrayerScheduleItem? {
+    if (prayers.isEmpty()) return null
+
+    val sunrise = prayers.firstOrNull { isSunriseMarker(it.name) }
+    val prayerEvents = getPrayerTimelineItems(prayers)
+    val candidate = prayerEvents.lastOrNull { it.timeMs <= now }
+
+    if (candidate == null) return null
+    if (sunrise != null && now >= sunrise.timeMs && candidate.timeMs < sunrise.timeMs) {
+        return null
+    }
+    return candidate
+}
+
+private fun getActivePrayerProgress(
+    prayers: List<com.parkcircus.prayerapp.data.model.PrayerScheduleItem>,
+    now: Long
+): Pair<com.parkcircus.prayerapp.data.model.PrayerScheduleItem?, Float> {
+    if (prayers.isEmpty()) return null to 0f
+    val first = prayers.first()
+    if (now < first.timeMs) return null to 0f
+
+    for (index in prayers.indices) {
+        val current = prayers[index]
+        val next = prayers.getOrNull(index + 1)
+        if (now >= current.timeMs && (next == null || now < next.timeMs)) {
+            val range = if (next == null) 1L else (next.timeMs - current.timeMs).coerceAtLeast(1L)
+            val progress = ((now - current.timeMs).toFloat() / range.toFloat()).coerceIn(0f, 1f)
+            return current to progress
+        }
+    }
+
+    val last = prayers.last()
+    return last to 1f
+}
+
+private fun normalizedQiblaAngleDelta(bearing: Double): Double {
+    val normalized = ((bearing % 360.0) + 360.0) % 360.0
+    return kotlin.math.min(normalized, 360.0 - normalized)
 }
 
 @Composable
+private fun HomeCompassDial(
+    bearing: Double,
+    isAligned: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val ringColor = if (isAligned) Color(0xFF79F7D5) else Color(0xFF2C3F5A)
+    val glowColor = if (isAligned) Color(0xFF6EE7B7) else Color(0xFF4DE1C5)
+    val labelColor = if (isAligned) Color(0xFFD9FFF5) else Color(0xFFB5C7DA)
+    val activeGlow = if (isAligned) Color(0xFF7AF7C3).copy(alpha = 0.18f) else Color(0xFF30B7A5).copy(alpha = 0.08f)
+
+    Box(
+        modifier = modifier
+            .size(240.dp)
+            .background(Color(0xFF071C2C), CircleShape)
+            .border(2.dp, ringColor, CircleShape),
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .background(activeGlow, CircleShape)
+                .border(if (isAligned) 1.5.dp else 1.dp, glowColor.copy(alpha = if (isAligned) 0.45f else 0.15f), CircleShape)
+        )
+
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val center = Offset(size.width / 2f, size.height / 2f)
+            val radius = size.minDimension / 2f - 18.dp.toPx()
+
+            if (isAligned) {
+                drawCircle(
+                    color = Color(0xFF6EE7B7).copy(alpha = 0.28f),
+                    radius = radius + 18.dp.toPx(),
+                    center = center,
+                    style = Stroke(width = 8.dp.toPx())
+                )
+            }
+
+            drawCircle(
+                color = Color(0xFF10253A),
+                radius = radius,
+                center = center,
+                style = Stroke(width = 2.dp.toPx())
+            )
+
+            for (i in 0..35) {
+                val angle = Math.toRadians(i * 10.0).toFloat()
+                val outer = radius
+                val inner = if (i % 2 == 0) radius - 12.dp.toPx() else radius - 7.dp.toPx()
+                val start = center + Offset(
+                    x = inner * kotlin.math.cos(angle),
+                    y = inner * kotlin.math.sin(angle)
+                )
+                val end = center + Offset(
+                    x = outer * kotlin.math.cos(angle),
+                    y = outer * kotlin.math.sin(angle)
+                )
+                drawLine(
+                    color = if (isAligned) Color(0xFFDFFFEF) else Color(0xFFB3C4D3),
+                    start = start,
+                    end = end,
+                    strokeWidth = if (i % 2 == 0) 1.8.dp.toPx() else 0.9.dp.toPx(),
+                    cap = StrokeCap.Round
+                )
+            }
+        }
+
+        val cardinalStyle = listOf(
+            "N" to Offset(0f, -136f),
+            "E" to Offset(136f, 0f),
+            "S" to Offset(0f, 136f),
+            "W" to Offset(-136f, 0f)
+        )
+        cardinalStyle.forEach { (label, offset) ->
+            Text(
+                text = label,
+                color = labelColor,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.offset(x = offset.x.dp, y = offset.y.dp)
+            )
+        }
+
+        Box(
+            modifier = Modifier
+                .size(94.dp)
+                .background(Color(0xFF091A2D), CircleShape)
+                .border(1.8.dp, glowColor.copy(alpha = if (isAligned) 1f else 0.7f), CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = String.format(Locale.US, "%.0f°", normalizedQiblaAngleDelta(bearing)),
+                color = glowColor,
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold,
+                fontFamily = FontFamily.Monospace
+            )
+        }
+
+        Canvas(
+            modifier = Modifier
+                .size(200.dp)
+                .rotate(-bearing.toFloat())
+        ) {
+            val cx = size.width / 2f
+            val cy = size.height / 2f
+            val arrowHeight = 84f
+            val arrowWidth = 18f
+            val tail = 32f
+            val path = androidx.compose.ui.graphics.Path().apply {
+                moveTo(cx, cy - arrowHeight)
+                lineTo(cx + arrowWidth, cy - tail)
+                lineTo(cx + 6f, cy - tail)
+                lineTo(cx + 6f, cy + 36f)
+                lineTo(cx - 6f, cy + 36f)
+                lineTo(cx - 6f, cy - tail)
+                lineTo(cx - arrowWidth, cy - tail)
+                close()
+            }
+            drawPath(path = path, color = if (isAligned) Color(0xFF7AF7C3) else Color(0xFFE74C3C))
+            drawCircle(
+                color = if (isAligned) Color(0xFFBAFCE6) else Color(0xFFEE7668),
+                radius = 8.dp.toPx(),
+                center = Offset(cx, cy - arrowHeight + 8f)
+            )
+        }
+
+        Box(
+            modifier = Modifier
+                .size(18.dp)
+                .background(Color(0xFF0C1F2E), CircleShape)
+                .border(2.dp, glowColor, CircleShape)
+        )
+    }
+}
+
+@Composable
+private fun HomePrayerRow(
+    prayerName: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    time: String,
+    active: Boolean,
+    status: String,
+    accent: Color = Color(0xFF34D399),
+    tint: Color = Color(0xFF34D399)
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+            Box(
+                modifier = Modifier
+                    .size(28.dp)
+                    .background(
+                        if (active) accent.copy(alpha = 0.22f) else tint.copy(alpha = 0.12f),
+                        RoundedCornerShape(8.dp)
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = prayerName,
+                    tint = if (active) accent else tint,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+            Spacer(Modifier.width(10.dp))
+            Column {
+                Text(
+                    text = prayerName,
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 16.sp
+                )
+                Text(
+                    text = status,
+                    color = Color(0xFF8FB5FF),
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Medium
+                )
+            }
+        }
+
+        Surface(
+            color = if (active) accent.copy(alpha = 0.18f) else Color(0xFF1A2B3D),
+            shape = RoundedCornerShape(10.dp),
+            border = BorderStroke(1.dp, if (active) accent.copy(alpha = 0.4f) else Color(0xFF273B54)),
+            modifier = Modifier
+                .width(110.dp)
+                .height(38.dp)
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Text(
+                    text = time,
+                    color = if (active) accent else Color(0xFF9DB7CD),
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 16.sp,
+                    fontFamily = FontFamily.Monospace
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
 fun MainPrayerAppScreen(
     viewModel: PrayerViewModel,
-    onOpenCalibrationDialog: () -> Unit = {}
+    modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
+
     val currentTime by viewModel.currentTime.collectAsState()
     val ntpOffset by viewModel.ntpOffset.collectAsState()
-    val latitude by viewModel.latitude.collectAsState()
-    val longitude by viewModel.longitude.collectAsState()
+    val ntpStatus by viewModel.ntpStatus.collectAsState()
+    val lat by viewModel.latitude.collectAsState()
+    val lng by viewModel.longitude.collectAsState()
     val placeName by viewModel.placeName.collectAsState()
-    val schedule by viewModel.currentSchedule.collectAsState()
-    val prayerAlerts by viewModel.prayerAlerts.collectAsState()
-    val moonPhase by viewModel.moonPhase.collectAsState()
-    val qiblaInfo by viewModel.qiblaInfo.collectAsState()
     val calcMethod by viewModel.calcMethod.collectAsState()
     val asrMadhab by viewModel.asrMadhab.collectAsState()
+    val prayerAlerts by viewModel.prayerAlerts.collectAsState()
 
-    var distanceUnit by remember { mutableStateOf(DistanceUnit.KM) }
-
-    val now = remember(currentTime, ntpOffset) { Date(currentTime + ntpOffset) }
-    val gregorianDayOfWeek = remember(now) { SimpleDateFormat("EEEE", Locale.US).format(now) }
-    val gregorianDateOnly = remember(now) { SimpleDateFormat("d MMMM yyyy", Locale.US).format(now) }
-    val hijriDate = "29 Rabiʻ I 1448 AH"
-
-    var activeTab by remember { mutableStateOf(AppNavTab.HUB) }
+    var selectedNav by remember { mutableStateOf("Hub") }
+    var showCalculationDialog by remember { mutableStateOf(false) }
     var showLocationDialog by remember { mutableStateOf(false) }
-    var showParamsDialog by remember { mutableStateOf(false) }
-    var showRangeDialog by remember { mutableStateOf(false) }
+    var showTabulationDialog by remember { mutableStateOf(false) }
+    var showAlertsDialog by remember { mutableStateOf(false) }
+    var showCalibrationDialog by remember { mutableStateOf(false) }
+    var showUserGuideDialog by remember { mutableStateOf(false) }
     var showAboutDialog by remember { mutableStateOf(false) }
+    var showMapScreen by remember { mutableStateOf(false) }
+    var use24Hour by remember { mutableStateOf(true) }
 
-    val darkBg = Color(0xFF030712)
-    val cardBg = Color(0xFF090F1D)
-    val emeraldAccent = Color(0xFF10B981)
-    val emeraldNeon = Color(0xFF34D399)
-    val amberGold = Color(0xFFFBBF24)
+    val (gregorianDate, hijriDate) = remember(currentTime) {
+        viewModel.getDualCalendarDates(currentTime)
+    }
+    val prayers = remember(lat, lng, currentTime, calcMethod, asrMadhab) {
+        viewModel.calculatePrayerSchedule(lat, lng, currentTime, calcMethod, asrMadhab)
+    }
+    val qiblaInfo = remember(lat, lng) {
+        viewModel.calculateQiblaCompass(lat, lng)
+    }
+    val qiblaDelta = remember(qiblaInfo.bearing) {
+        normalizedQiblaAngleDelta(qiblaInfo.bearing)
+    }
+    val qiblaAligned = remember(qiblaDelta) {
+        qiblaDelta <= 5.0
+    }
+    val nextPrayerInfo = remember(prayers, currentTime) {
+        getPrayerTimelineItems(prayers).firstOrNull { it.timeMs > currentTime } ?: getPrayerTimelineItems(prayers).lastOrNull()
+    }
+    val activePrayerItem = remember(prayers, currentTime) {
+        getCurrentPrayerEvent(prayers, currentTime)
+    }
+    val nextPrayerCountdown = remember(nextPrayerInfo, currentTime) {
+        val target = nextPrayerInfo?.timeMs ?: currentTime
+        val diff = (target - currentTime).coerceAtLeast(0L)
+        formatCountdownDuration(diff / 60000L)
+    }
+    val vibrator = context.getSystemService(Vibrator::class.java)
+    var wasAligned by remember { mutableStateOf(false) }
 
-    // Dialog Overlays
-    if (showLocationDialog) LocationSearchDialog(viewModel = viewModel, onDismiss = { showLocationDialog = false })
-    if (showParamsDialog) ComputationalParamsDialog(viewModel = viewModel, onDismiss = { showParamsDialog = false })
-    if (showRangeDialog) RangeTimetableDialog(viewModel = viewModel, onDismiss = { showRangeDialog = false })
-    if (showAboutDialog) AboutGuideDialog(onDismiss = { showAboutDialog = false })
+    LaunchedEffect(qiblaAligned) {
+        if (qiblaAligned && !wasAligned) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                vibrator?.vibrate(
+                    VibrationEffect.createWaveform(
+                        longArrayOf(0L, 45L, 55L, 95L),
+                        intArrayOf(0, VibrationEffect.DEFAULT_AMPLITUDE, 0, VibrationEffect.DEFAULT_AMPLITUDE),
+                        -1
+                    )
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                vibrator?.vibrate(longArrayOf(0L, 45L, 55L, 95L), -1)
+            }
+        }
+        wasAligned = qiblaAligned
+    }
+
+    val navItems = listOf(
+        BottomNavItem("Hub", "Hub", Icons.Default.Home),
+        BottomNavItem("Alerts", "Alerts", Icons.Default.Notifications),
+        BottomNavItem("Map", "Map", Icons.Default.Map),
+        BottomNavItem("Range", "Range", Icons.Default.DateRange),
+        BottomNavItem("Params", "Params", Icons.Default.Settings),
+        BottomNavItem("About", "About", Icons.Default.Info),
+        BottomNavItem("JNI", "Jni", Icons.Default.Code)
+    )
+
+    LaunchedEffect(selectedNav) {
+        when (selectedNav) {
+            "Alerts" -> {
+                showAlertsDialog = true
+                selectedNav = "Hub"
+            }
+            "Map" -> {
+                showMapScreen = true
+                selectedNav = "Hub"
+            }
+            "Range" -> {
+                showTabulationDialog = true
+                selectedNav = "Hub"
+            }
+            "Params" -> {
+                showCalculationDialog = true
+                selectedNav = "Hub"
+            }
+            "About" -> {
+                showAboutDialog = true
+                selectedNav = "Hub"
+            }
+            "JNI" -> {
+                showUserGuideDialog = true
+                selectedNav = "Hub"
+            }
+        }
+    }
 
     Scaffold(
-        containerColor = darkBg,
         topBar = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(darkBg)
-                    .statusBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 6.dp)
+            Surface(
+                color = Color.Transparent,
+                modifier = Modifier.fillMaxWidth()
             ) {
-                // Top Micro-Bar: NTP live status & Time
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Color(0xFF071827))
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
                 ) {
                     Row(
+                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(7.dp)
-                                .background(emeraldNeon, CircleShape)
-                        )
                         Text(
-                            text = "NTP Live Sync",
-                            color = Color(0xFF94A3B8),
-                            fontSize = 11.sp,
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Medium
+                            text = "AwkatAlsalah",
+                            fontWeight = FontWeight.Black,
+                            fontSize = 18.sp,
+                            color = Color(0xFFEEFBFF),
+                            fontFamily = FontFamily.Monospace
                         )
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            IconButton(
+                                onClick = { showTabulationDialog = true },
+                                modifier = Modifier
+                                    .size(30.dp)
+                                    .background(Color(0xFF1F2937), CircleShape)
+                            ) {
+                                Icon(Icons.Default.DateRange, contentDescription = "Range", tint = Color(0xFFFBBF24), modifier = Modifier.size(17.dp))
+                            }
+                            IconButton(
+                                onClick = { showAlertsDialog = true },
+                                modifier = Modifier
+                                    .size(30.dp)
+                                    .background(Color(0xFF1E3A5F), CircleShape)
+                            ) {
+                                Icon(Icons.Default.Notifications, contentDescription = "Alerts", tint = Color(0xFF60A5FA), modifier = Modifier.size(17.dp))
+                            }
+                            IconButton(
+                                onClick = { showCalculationDialog = true },
+                                modifier = Modifier
+                                    .size(30.dp)
+                                    .background(Color(0xFF083A2D), CircleShape)
+                            ) {
+                                Icon(Icons.Default.Settings, contentDescription = "Params", tint = Color(0xFF34D399), modifier = Modifier.size(17.dp))
+                            }
+                        }
                     }
-
-                    val timeFmt = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
                     Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(6.dp)
-                                .background(emeraldNeon, CircleShape)
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(10.dp)
+                                    .background(Color(0xFF34D399), CircleShape)
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = "NTP Live Sync",
+                                color = Color(0xFFB8C7D6),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
                         Text(
-                            text = timeFmt.format(now),
+                            text = SimpleDateFormat("HH:mm:ss", Locale.US).format(Date(currentTime)),
                             color = Color.White,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
@@ -135,522 +530,649 @@ fun MainPrayerAppScreen(
                         )
                     }
                 }
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                // App Brand Title and Top Action Buttons
+            }
+        },
+        bottomBar = {
+            BottomAppBar(
+                containerColor = Color(0xFF071827),
+                contentPadding = PaddingValues(0.dp),
+                tonalElevation = 0.dp
+            ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 6.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    navItems.forEach { item ->
+                        val selected = item.key == "Hub"
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clickable { selectedNav = item.key }
+                                .padding(top = 2.dp, bottom = 0.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
                         ) {
-                            Text(text = "🕌", fontSize = 18.sp)
+                            Box(
+                                modifier = Modifier
+                                    .size(28.dp)
+                                    .background(
+                                        if (selected) Color(0xFF0D3B32) else Color.Transparent,
+                                        CircleShape
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = item.icon,
+                                    contentDescription = item.label,
+                                    tint = if (selected) Color.White else Color(0xFF8FB5FF),
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
                             Text(
-                                text = "AWKAT ALSALAH",
-                                color = Color.White,
-                                fontSize = 17.sp,
-                                fontWeight = FontWeight.Black,
-                                letterSpacing = 0.5.sp
-                            )
-                        }
-                        Text(
-                            text = "ISLAMIC PRAYER TIMES",
-                            color = emeraldAccent,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 1.sp
-                        )
-                    }
-
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        IconButton(
-                            onClick = { showAboutDialog = true },
-                            modifier = Modifier
-                                .size(34.dp)
-                                .background(Color(0xFF1E293B).copy(alpha = 0.7f), RoundedCornerShape(8.dp))
-                        ) {
-                            Icon(Icons.Default.Info, contentDescription = "Info", tint = emeraldAccent, modifier = Modifier.size(17.dp))
-                        }
-
-                        IconButton(
-                            onClick = { showParamsDialog = true },
-                            modifier = Modifier
-                                .size(34.dp)
-                                .background(Color(0xFF1E293B).copy(alpha = 0.7f), RoundedCornerShape(8.dp))
-                        ) {
-                            Icon(Icons.Default.Notifications, contentDescription = "Alerts", tint = amberGold, modifier = Modifier.size(17.dp))
-                        }
-
-                        Box(
-                            modifier = Modifier
-                                .background(Color(0xFF0F172A), RoundedCornerShape(8.dp))
-                                .border(1.dp, Color(0xFF334155), RoundedCornerShape(8.dp))
-                                .padding(horizontal = 8.dp, vertical = 6.dp)
-                        ) {
-                            Text(
-                                text = "RTT: 184ms",
-                                color = Color(0xFFCBD5E1),
-                                fontSize = 10.sp,
-                                fontFamily = FontFamily.Monospace
+                                text = item.label.uppercase(),
+                                color = if (selected) Color.White else Color(0xFF9FB4D0),
+                                fontSize = 8.sp,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                                letterSpacing = 0.4.sp,
+                                maxLines = 1
                             )
                         }
                     }
                 }
             }
         },
-        bottomBar = {
+        containerColor = Color(0xFF020B16)
+    ) { innerPadding ->
+        val homeContentModifier = Modifier
+            .fillMaxSize()
+            .padding(innerPadding)
+            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .verticalScroll(rememberScrollState())
+
+        if (showMapScreen) {
             Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .background(Color(0xFF070D18))
-                    .border(1.dp, Color(0xFF1E293B))
-                    .navigationBarsPadding()
-                    .padding(vertical = 4.dp)
+                    .fillMaxSize()
+                    .padding(innerPadding)
+                    .background(Color(0xFF031220))
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.CenterVertically
+                MapScreen(viewModel = viewModel, modifier = Modifier.fillMaxSize())
+                IconButton(
+                    onClick = { showMapScreen = false },
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(12.dp)
+                        .background(Color(0xFF0B132B), CircleShape)
+                        .border(1.dp, Color(0xFF2DD4BF), CircleShape)
                 ) {
-                    AppNavTab.entries.forEach { tab ->
-                        val isSelected = activeTab == tab
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .clickable {
-                                    activeTab = tab
-                                    when (tab) {
-                                        AppNavTab.RANGE -> showRangeDialog = true
-                                        AppNavTab.PARAMS -> showParamsDialog = true
-                                        AppNavTab.ABOUT -> showAboutDialog = true
-                                        AppNavTab.ALERTS -> showParamsDialog = true
-                                        AppNavTab.HUB -> {}
-                                        AppNavTab.MAP -> {}
-                                        AppNavTab.JNI -> {}
-                                    }
-                                }
-                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                    Icon(Icons.Default.Close, contentDescription = "Close map", tint = Color.White)
+                }
+            }
+        } else {
+            Column(
+                modifier = homeContentModifier,
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Surface(
+                    color = Color(0xFF071B2E),
+                    shape = RoundedCornerShape(18.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text(text = tab.icon, fontSize = 16.sp)
                             Text(
-                                text = tab.title,
-                                color = if (isSelected) emeraldNeon else Color(0xFF64748B),
-                                fontSize = 9.sp,
-                                fontWeight = if (isSelected) FontWeight.Black else FontWeight.Bold,
+                                text = "21:36",
+                                color = Color.White,
+                                fontSize = 17.sp,
+                                fontWeight = FontWeight.Bold,
                                 fontFamily = FontFamily.Monospace
                             )
+                            Text(
+                                text = "Today",
+                                color = Color(0xFFB9D5FF),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(30.dp)
+                                        .background(Color(0xFF1B2C42), CircleShape),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(text = "☾", fontSize = 15.sp)
+                                }
+                                Spacer(Modifier.width(8.dp))
+                                Column {
+                                    Text(
+                                        text = "Awkat",
+                                        color = Color(0xFF2DD4BF),
+                                        fontSize = 22.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        lineHeight = 22.sp
+                                    )
+                                    Text(
+                                        text = "AlSalah",
+                                        color = Color(0xFF2DD4BF),
+                                        fontSize = 22.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        lineHeight = 22.sp
+                                    )
+                                }
+                            }
+
+                            if (nextPrayerInfo != null) {
+                                Surface(
+                                    color = Color(0xFF0E3A33),
+                                    shape = RoundedCornerShape(12.dp),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF2DD4BF).copy(alpha = 0.35f))
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Text(
+                                            text = nextPrayerInfo.name,
+                                            color = Color(0xFFB7F7D7),
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                        Text(
+                                            text = "•",
+                                            color = Color(0xFF8EE7D5),
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                        Text(
+                                            text = nextPrayerCountdown,
+                                            color = Color(0xFFB7F7D7),
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        Text(
+                            text = "Islamic Prayer Times",
+                            color = Color(0xFFAFBCD4),
+                            fontSize = 10.sp,
+                            lineHeight = 14.sp
+                        )
+                    }
+                }
+
+                Card(
+                    shape = RoundedCornerShape(12.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFF0D1E2D)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(8.dp)
+                                    .background(Color(0xFF34D399), CircleShape)
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = "NTP Live Sync",
+                                color = Color(0xFFB7D1E7),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                        Text(
+                            text = "${SimpleDateFormat("HH:mm:ss", Locale.US).format(Date(currentTime))}",
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 12.sp
+                        )
+                    }
+                    HorizontalDivider(color = Color(0xFF1E3A52), thickness = 1.dp, modifier = Modifier.padding(horizontal = 12.dp))
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 9.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Gregorian",
+                                    color = Color(0xFF8FA9C6),
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 0.8.sp
+                                )
+                                Text(
+                                    text = gregorianDate,
+                                    color = Color(0xFFCFDDF3),
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 12.sp
+                                )
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Hijri",
+                                    color = Color(0xFF8FA9C6),
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 0.8.sp
+                                )
+                                Text(
+                                    text = hijriDate,
+                                    color = Color(0xFF8EE7D5),
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 12.sp,
+                                    fontFamily = FontFamily.Monospace
+                                )
+                            }
                         }
                     }
                 }
-            }
-        }
-    ) { innerPadding ->
-        if (activeTab == AppNavTab.MAP) {
-            MapScreen(
-                viewModel = viewModel,
-                modifier = Modifier.padding(innerPadding)
-            )
-        } else {
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding),
-                contentPadding = PaddingValues(bottom = 20.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
 
-                // =========================================================================
-                // 1. NETWORK ALIGNED WATCH (Split Gregorian + Single-line Hijri AH)
-                // =========================================================================
-                item {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(cardBg)
-                            .border(1.dp, Color(0xFF1E293B), RoundedCornerShape(14.dp))
-                            .padding(14.dp)
-                    ) {
+                Card(
+                    shape = RoundedCornerShape(14.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFF0B162A)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            // Left Column: Split 2-line Gregorian date
-                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(
-                                    text = "NETWORK ALIGNED WATCH",
-                                    color = Color(0xFF64748B),
-                                    fontSize = 9.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    fontFamily = FontFamily.Monospace,
-                                    letterSpacing = 0.5.sp
-                                )
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                                ) {
-                                    Text(text = "⌚", fontSize = 14.sp)
-                                    Text(
-                                        text = gregorianDayOfWeek,
-                                        color = Color(0xFFE2E8F0),
-                                        fontSize = 14.5.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                }
-                                Text(
-                                    text = gregorianDateOnly,
-                                    color = Color.White,
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Black
-                                )
-                            }
-
-                            // Right Column: Single-line Hijri date with AH adjacent
-                            Column(
-                                horizontalAlignment = Alignment.End,
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
                                 Box(
                                     modifier = Modifier
-                                        .background(Color(0xFF0F172A), RoundedCornerShape(8.dp))
-                                        .border(1.dp, Color(0xFF1E293B), RoundedCornerShape(8.dp))
-                                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                                        .size(8.dp)
+                                        .background(Color(0xFF34D399), CircleShape)
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    text = "UPCOMING EVENT",
+                                    color = Color(0xFFB8D2F8),
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Black,
+                                    letterSpacing = 1.sp
+                                )
+                            }
+                            Text(
+                                text = "${CalculationMethod.fromId(calcMethod).displayName}",
+                                color = Color(0xFF7EE7D1),
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                        }
+
+                        val activeEvent = remember(prayers, currentTime) {
+                            val currentPrayer = getCurrentPrayerEvent(prayers, currentTime)
+                            if (currentPrayer != null) {
+                                val nextOriginal = getPrayerTimelineItems(prayers).firstOrNull { it.timeMs > currentPrayer.timeMs }
+                                val nextBoundary = nextOriginal?.timeMs ?: currentPrayer.timeMs
+                                val duration = (nextBoundary - currentPrayer.timeMs).coerceAtLeast(1L)
+                                val progress = ((currentTime - currentPrayer.timeMs).toFloat() / duration.toFloat()).coerceIn(0f, 1f)
+                                currentPrayer to progress
+                            } else {
+                                null to 0f
+                            }
+                        }
+                        val (activePrayerItem, activeProgress) = activeEvent
+                        val prayerTimeline = remember(prayers, currentTime) { getPrayerTimelineItems(prayers) }
+                        val displayPrayerRows = remember(prayers) { prayers }
+                        val nextPrayer = prayerTimeline.firstOrNull { it.timeMs > currentTime } ?: prayerTimeline.lastOrNull()
+                        val currentWindowPrayer = remember(prayerTimeline, nextPrayer, currentTime) {
+                            prayerTimeline.lastOrNull { it.timeMs < (nextPrayer?.timeMs ?: currentTime) }
+                        }
+                        val countdownMinutes = remember(nextPrayer, currentTime) {
+                            if (nextPrayer == null) 0L else ((nextPrayer.timeMs - currentTime) / 60000L).coerceAtLeast(0L)
+                        }
+                        val countdownLabel = remember(countdownMinutes, nextPrayer) {
+                            if (nextPrayer == null) "Now" else formatCountdownDuration(countdownMinutes)
+                        }
+                        val intervalProgress = remember(currentWindowPrayer, nextPrayer, currentTime) {
+                            if (currentWindowPrayer == null || nextPrayer == null) 0f
+                            else {
+                                val windowLength = (nextPrayer.timeMs - currentWindowPrayer.timeMs).coerceAtLeast(1L)
+                                ((currentTime - currentWindowPrayer.timeMs).toFloat() / windowLength.toFloat()).coerceIn(0f, 1f)
+                            }
+                        }
+                        val activePrayerName = activePrayerItem?.name ?: nextPrayer?.name ?: "Fajr"
+                        val activePrayerTime = (activePrayerItem ?: nextPrayer)?.let { formatPrayerTime(it.timeMs, use24Hour) } ?: "--:--"
+                        val eventProgress = if (activePrayerItem != null) activeProgress else if (nextPrayer != null) intervalProgress else 0f
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(38.dp)
+                                        .background(prayerEventColor(activePrayerName).copy(alpha = 0.18f), RoundedCornerShape(10.dp)),
+                                    contentAlignment = Alignment.Center
                                 ) {
-                                    Text(
-                                        text = "🌙 $hijriDate",
-                                        color = Color(0xFFFDE68A),
-                                        fontSize = 11.5.sp,
-                                        fontWeight = FontWeight.Black,
-                                        fontFamily = FontFamily.Monospace,
-                                        maxLines = 1,
-                                        softWrap = false
+                                    Icon(
+                                        imageVector = prayerEventIcon(activePrayerName.lowercase()),
+                                        contentDescription = activePrayerName,
+                                        tint = prayerEventColor(activePrayerName),
+                                        modifier = Modifier.size(20.dp)
                                     )
                                 }
-
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    Text(text = moonPhase.icon, fontSize = 11.sp)
+                                Spacer(Modifier.width(10.dp))
+                                Column {
                                     Text(
-                                        text = "${moonPhase.phaseName} (${moonPhase.illumination.toInt()}%)",
-                                        color = Color(0xFF94A3B8),
-                                        fontSize = 10.5.sp,
-                                        fontFamily = FontFamily.Monospace
+                                        text = activePrayerName,
+                                        color = Color.White,
+                                        fontSize = 17.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        text = if (activePrayerItem != null) "In progress" else "Next up",
+                                        color = Color(0xFF9CB0C9),
+                                        fontSize = 9.sp
                                     )
                                 }
                             }
+                            Button(
+                                onClick = { use24Hour = !use24Hour },
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = prayerEventColor(activePrayerName).copy(alpha = 0.18f)),
+                                shape = RoundedCornerShape(10.dp),
+                                border = BorderStroke(1.dp, prayerEventColor(activePrayerName).copy(alpha = 0.35f))
+                            ) {
+                                Text(
+                                    text = activePrayerTime,
+                                    color = prayerEventColor(activePrayerName),
+                                    fontWeight = FontWeight.Bold,
+                                    fontFamily = FontFamily.Monospace,
+                                    fontSize = 14.sp
+                                )
+                            }
                         }
-                    }
-                }
 
-                // =========================================================================
-                // 2. UPCOMING OBLIGATORY TIMER HERO CARD
-                // =========================================================================
-                schedule?.nextPrayer?.let { next ->
-                    item {
-                        val nextIcon = when (next.name) {
-                            PrayerName.FAJR -> "🌅"
-                            PrayerName.SUNRISE -> "☀️"
-                            PrayerName.DHUHR -> "🕌"
-                            PrayerName.ASR -> "⌛"
-                            PrayerName.MAGHRIB -> "🌆"
-                            PrayerName.ISHA -> "🌌"
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = if (nextPrayer == null) "Now" else "Next: ${nextPrayer.name}",
+                                color = Color(0xFFBFEAFF),
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = if (use24Hour) "24H" else "12H",
+                                color = Color(0xFF8EE7D5),
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier
+                                    .background(Color(0xFF0E2C3A), RoundedCornerShape(999.dp))
+                                    .padding(horizontal = 8.dp, vertical = 3.dp)
+                            )
                         }
 
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 16.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(Color(0xFF041814))
-                                .border(1.dp, Color(0xFF065F46), RoundedCornerShape(14.dp))
-                                .padding(14.dp)
+                                .height(6.dp)
+                                .background(Color(0xFF162A3B), RoundedCornerShape(999.dp))
                         ) {
-                            Column(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Spacer(modifier = Modifier.width(60.dp))
-                                    Text(
-                                        text = "UPCOMING OBLIGATORY TIMER",
-                                        color = emeraldAccent,
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Black,
-                                        letterSpacing = 0.5.sp,
-                                        fontFamily = FontFamily.Monospace
-                                    )
-                                    Box(
-                                        modifier = Modifier
-                                            .background(Color(0xFF064E3B), RoundedCornerShape(4.dp))
-                                            .padding(horizontal = 5.dp, vertical = 2.dp)
-                                    ) {
-                                        Text(
-                                            text = "NOAA ENGINE",
-                                            color = Color(0xFF6EE7B7),
-                                            fontSize = 8.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            fontFamily = FontFamily.Monospace
-                                        )
-                                    }
-                                }
-
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Text(text = nextIcon, fontSize = 22.sp)
-                                    Text(
-                                        text = next.name.displayName,
-                                        color = Color.White,
-                                        fontSize = 24.sp,
-                                        fontWeight = FontWeight.Black
-                                    )
-                                }
-
-                                val nowMs = currentTime + ntpOffset
-                                val diff = maxOf(0L, next.time.time - nowMs)
-                                val totalSec = diff / 1000
-                                val hrs = totalSec / 3600
-                                val mins = (totalSec % 3600) / 60
-                                val secs = totalSec % 60
-
-                                val timerFormatted = if (hrs > 0) {
-                                    "in ${hrs}h ${mins}m ${secs}s"
-                                } else {
-                                    "in ${mins}m ${secs}s"
-                                }
-
-                                Text(
-                                    text = timerFormatted,
-                                    color = emeraldNeon,
-                                    fontSize = 18.sp,
-                                    fontWeight = FontWeight.Black,
-                                    fontFamily = FontFamily.Monospace
-                                )
-                            }
-                        }
-                    }
-                }
-
-                // =========================================================================
-                // 3. TODAY'S TABULATED HOURS HEADER
-                // =========================================================================
-                item {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 2.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "TODAY'S TABULATED HOURS",
-                            color = Color(0xFF94A3B8),
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            fontFamily = FontFamily.Monospace
-                        )
-                        Text(
-                            text = "WINDOW DURATION",
-                            color = Color(0xFF64748B),
-                            fontSize = 9.sp,
-                            fontFamily = FontFamily.Monospace
-                        )
-                    }
-                }
-
-                // =========================================================================
-                // 4. TABULATED HOURS LIST
-                // =========================================================================
-                val itemsList = schedule?.items ?: emptyList()
-                itemsList.forEachIndexed { index, item ->
-                    item {
-                        val nextItem = itemsList.getOrNull(index + 1)
-                        val nowTime = currentTime + ntpOffset
-                        val isPassed = nowTime > (nextItem?.time?.time ?: (item.time.time + 2 * 3600 * 1000))
-                        val isActive = nowTime >= item.time.time && (nextItem == null || nowTime < nextItem.time.time)
-
-                        val windowDurationMillis = if (nextItem != null) {
-                            nextItem.time.time - item.time.time
-                        } else {
-                            2 * 3600 * 1000L
-                        }
-                        val windowHrs = windowDurationMillis / 3600000
-                        val windowMins = (windowDurationMillis % 3600000) / 60000
-                        val durationStr = "${windowHrs}h ${windowMins}m"
-
-                        val elapsedPercent = if (isActive) {
-                            ((nowTime - item.time.time).toFloat() / windowDurationMillis.toFloat()).coerceIn(0f, 1f)
-                        } else 0f
-
-                        val remainingMillis = maxOf(0L, (nextItem?.time?.time ?: (item.time.time + windowDurationMillis)) - nowTime)
-                        val remHrs = remainingMillis / 3600000
-                        val remMins = (remainingMillis % 3600000) / 60000
-                        val remainingStr = if (remHrs > 0) "${remHrs}h ${remMins}m" else "${remMins}m"
-
-                        val alertSetting = prayerAlerts[item.name.key.lowercase()]
-                        val alertEnabled = alertSetting?.enabled ?: true
-
-                        val data = TabulatedPrayerItemData(
-                            name = item.name,
-                            time = item.time,
-                            nextPrayerTime = nextItem?.time,
-                            isActive = isActive,
-                            isPassed = isPassed,
-                            alertEnabled = alertEnabled,
-                            windowDurationStr = durationStr,
-                            elapsedPercent = elapsedPercent,
-                            remainingStr = remainingStr
-                        )
-
-                        TabulatedHoursCard(
-                            item = data,
-                            onToggleAlert = { isEnabled ->
-                                viewModel.togglePrayerAlert(item.name.key.lowercase(), enabled = isEnabled)
-                            },
-                            modifier = Modifier.padding(horizontal = 16.dp)
-                        )
-                    }
-                }
-
-                // =========================================================================
-                // 5. QIBLA PRECISION COMPASS (With True North & Kaaba Needles + KM/MI Toggle)
-                // =========================================================================
-                item {
-                    QiblaCompassCard(
-                        qibla = qiblaInfo,
-                        distanceUnit = distanceUnit,
-                        onUnitToggle = {
-                            distanceUnit = if (distanceUnit == DistanceUnit.KM) DistanceUnit.MI else DistanceUnit.KM
-                        },
-                        onCalibrateClick = onOpenCalibrationDialog
-                    )
-                }
-
-                // =========================================================================
-                // 6. DETAILED MOON PHASE CARD (Fixed Single-Line Layout)
-                // =========================================================================
-                item {
-                    MoonPhaseCard(
-                        moonPhase = moonPhase,
-                        hijriDate = hijriDate,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
-                    )
-                }
-
-                // =========================================================================
-                // 7. LOCATION BANNER
-                // =========================================================================
-                item {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(Color(0xFF0F172A))
-                            .border(1.dp, Color(0xFF1E293B), RoundedCornerShape(10.dp))
-                            .clickable { activeTab = AppNavTab.MAP }
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Place,
-                                contentDescription = null,
-                                tint = emeraldAccent,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Text(
-                                text = placeName,
-                                color = Color.White,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.SemiBold
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxHeight()
+                                    .fillMaxWidth(eventProgress.coerceIn(0f, 1f))
+                                    .background(Color(0xFF34D399), RoundedCornerShape(999.dp))
                             )
                         }
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(2.dp)
-                        ) {
-                            Text(text = "Change", color = Color(0xFF38BDF8), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                            Icon(
-                                imageVector = Icons.Default.ChevronRight,
-                                contentDescription = null,
-                                tint = Color(0xFF38BDF8),
-                                modifier = Modifier.size(14.dp)
+
+                        displayPrayerRows.forEach { item ->
+                            val isActive = item.name == activePrayerName
+                            val isPast = item.timeMs < currentTime && !isActive
+                            val isNext = item.name == nextPrayer?.name && !isActive
+                            HomePrayerRow(
+                                prayerName = item.name,
+                                icon = prayerEventIcon(item.name),
+                                time = formatPrayerTime(item.timeMs, use24Hour),
+                                active = isActive,
+                                status = when {
+                                    isActive -> "Active"
+                                    isNext -> "Next"
+                                    isPast -> "Passed"
+                                    else -> "Upcoming"
+                                },
+                                accent = prayerEventColor(item.name),
+                                tint = prayerEventColor(item.name)
                             )
                         }
                     }
                 }
 
-                // =========================================================================
-                // 8. ACTIVE STARTING BASIS CARD
-                // =========================================================================
-                item {
-                    Box(
+                Card(
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFF0B162C)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(Color(0xFF061120))
-                            .border(1.dp, Color(0xFF1E293B), RoundedCornerShape(10.dp))
-                            .clickable { showParamsDialog = true }
-                            .padding(horizontal = 12.dp, vertical = 8.dp)
+                            .padding(horizontal = 12.dp, vertical = 9.dp),
+                        verticalArrangement = Arrangement.spacedBy(7.dp)
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
+                            Column {
                                 Text(
-                                    text = "ACTIVE STARTING BASIS",
-                                    color = Color(0xFF64748B),
+                                    text = "QIBLA PRECISION COMPASS",
+                                    color = Color(0xFF9EB7D6),
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.Black,
+                                    letterSpacing = 1.1.sp
+                                )
+                                Text(
+                                    text = "NAVIGATION",
+                                    color = Color.White,
+                                    fontSize = 19.sp,
+                                    fontWeight = FontWeight.Black,
+                                    lineHeight = 21.sp
+                                )
+                            }
+                            Row(verticalAlignment = Alignment.Bottom) {
+                                Text(
+                                    text = "KM",
+                                    color = Color.White,
                                     fontSize = 9.sp,
                                     fontWeight = FontWeight.Bold,
-                                    fontFamily = FontFamily.Monospace
+                                    modifier = Modifier.padding(bottom = 3.dp)
                                 )
+                                Spacer(Modifier.width(8.dp))
                                 Text(
-                                    text = "${calcMethod.displayName} • ${if (asrMadhab == com.parkcircus.prayerapp.data.model.Madhab.STANDARD) "Shafiʻi" else "Hanafi"}",
-                                    color = emeraldNeon,
-                                    fontSize = 11.5.sp,
+                                    text = String.format(Locale.US, "%.1f°", qiblaInfo.bearing),
+                                    color = Color(0xFF2DD4BF),
                                     fontWeight = FontWeight.Bold,
-                                    fontFamily = FontFamily.Monospace
+                                    fontSize = 16.sp
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = "BEARING",
+                                    color = Color(0xFF9EB7D6),
+                                    fontSize = 8.sp,
+                                    fontWeight = FontWeight.Black,
+                                    letterSpacing = 0.9.sp,
+                                    modifier = Modifier.padding(bottom = 2.dp)
                                 )
                             }
+                        }
 
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Text(text = "Customize", color = Color(0xFF94A3B8), fontSize = 10.sp)
-                                Icon(Icons.Default.Settings, contentDescription = null, tint = Color(0xFF94A3B8), modifier = Modifier.size(12.dp))
+                        Surface(
+                            color = if (qiblaAligned) Color(0xFF03382D) else Color(0xFF0F2133),
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(10.dp)
+                                            .background(if (qiblaAligned) Color(0xFF6EE7B7) else Color(0xFF2DD4BF), CircleShape)
+                                    )
+                                    Text(
+                                        text = if (qiblaAligned) "LOCKED ON KAABA" else "ALIGN ${String.format(Locale.US, "%.1f°", qiblaDelta)} TO TARGET",
+                                        color = if (qiblaAligned) Color(0xFFB7F9D5) else Color.White,
+                                        fontSize = 9.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        letterSpacing = 0.5.sp
+                                    )
+                                }
+                                Spacer(Modifier.height(6.dp))
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(2.dp)
+                                        .background(
+                                            if (qiblaAligned) Color(0xFF18C38A) else Color(0xFF34D399),
+                                            RoundedCornerShape(100.dp)
+                                        )
+                                )
                             }
+                        }
+
+                        Box(
+                            modifier = Modifier.fillMaxWidth(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            HomeCompassDial(
+                                bearing = qiblaInfo.bearing,
+                                isAligned = qiblaAligned,
+                                modifier = Modifier.size(214.dp)
+                            )
+                        }
+
+                        Surface(
+                            color = Color(0xFF0F2133),
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = "Rotate device until arrow aligns with Kaaba",
+                                color = Color.White,
+                                modifier = Modifier.padding(vertical = 9.dp, horizontal = 12.dp),
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Medium
+                            )
                         }
                     }
                 }
             }
         }
+    }
+
+    if (showCalculationDialog) {
+        CalculationParametersDialog(
+            currentMethodId = calcMethod,
+            currentMadhabId = asrMadhab,
+            onSaveParameters = { methodId, madhabId ->
+                viewModel.updateCalculationParameters(methodId, madhabId)
+                showCalculationDialog = false
+            },
+            onDismiss = { showCalculationDialog = false }
+        )
+    }
+
+    if (showLocationDialog) {
+        LocationSelectionDialog(
+            currentLat = lat,
+            currentLng = lng,
+            currentName = placeName,
+            onLocationSelected = { newLat, newLng, newName ->
+                viewModel.updateLocation(newLat, newLng, newName)
+                showLocationDialog = false
+            },
+            onDismiss = { showLocationDialog = false }
+        )
+    }
+
+    if (showTabulationDialog) {
+        DateRangeTabulationDialog(
+            viewModel = viewModel,
+            lat = lat,
+            lng = lng,
+            method = calcMethod,
+            madhab = asrMadhab,
+            onDismiss = { showTabulationDialog = false }
+        )
+    }
+
+    if (showAlertsDialog) {
+        PrayerAlertsDialog(
+            alerts = prayerAlerts,
+            onToggle = { key, enabled -> viewModel.togglePrayerAlert(key, enabled) },
+            onSoundChange = { key, sound ->
+                viewModel.setPrayerAlertSound(key, sound)
+                viewModel.playAdhanSample(context, sound)
+            },
+            onToggleAll = { enabled -> viewModel.setAllPrayerAlerts(enabled) },
+            onDismiss = {
+                viewModel.scheduleNotifications(context, prayers)
+                showAlertsDialog = false
+            }
+        )
+    }
+
+    if (showCalibrationDialog) {
+        CompassCalibrationDialog(
+            viewModel = viewModel,
+            onDismiss = { showCalibrationDialog = false }
+        )
+    }
+
+    if (showUserGuideDialog) {
+        UserGuideDialog(onDismiss = { showUserGuideDialog = false })
+    }
+
+    if (showAboutDialog) {
+        AboutDialog(onDismiss = { showAboutDialog = false })
     }
 }

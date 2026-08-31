@@ -1,16 +1,20 @@
 package com.parkcircus.prayerapp.core
 
-import com.parkcircus.prayerapp.data.model.PrayerName
-import com.parkcircus.prayerapp.data.model.PrayerTimeItem
+import com.parkcircus.prayerapp.data.model.PrayerScheduleItem
 import java.time.Instant
-import java.time.LocalDateTime
 import java.time.ZoneId
-import java.util.Date
+import java.time.ZonedDateTime
 import kotlin.math.*
 
 object MeeusSolarEphemeris {
 
-    fun calculate(lat: Double, lng: Double, epochMs: Long, method: Int, madhab: Int): List<PrayerTimeItem> {
+    fun calculate(
+        lat: Double,
+        lng: Double,
+        epochMs: Long,
+        method: Int,
+        madhab: Int
+    ): List<PrayerScheduleItem> {
         val instant = Instant.ofEpochMilli(epochMs)
         val zone = ZoneId.systemDefault()
         val zonedDateTime = instant.atZone(zone)
@@ -27,8 +31,8 @@ object MeeusSolarEphemeris {
         val d = jdn - 2451545.0
 
         val q = 280.459 + 0.98564736 * d
-        val l = (q % 360.0 + 360.0) % 360.0
-        val g = ((357.529 + 0.98560028 * d) % 360.0 + 360.0) % 360.0
+        val l = ((q % 360.0) + 360.0) % 360.0
+        val g = (((357.529 + 0.98560028 * d) % 360.0) + 360.0) % 360.0
         val gRad = Math.toRadians(g)
         val lambda = l + 1.915 * sin(gRad) + 0.020 * sin(2 * gRad)
         val lambdaRad = Math.toRadians(lambda)
@@ -41,59 +45,104 @@ object MeeusSolarEphemeris {
         val cosDelta = cos(delta)
 
         val alpha = Math.toDegrees(atan2(cos(epsRad) * sin(lambdaRad), cos(lambdaRad)))
-        val alphaNorm = (alpha % 360.0 + 360.0) % 360.0
+        val alphaNorm = ((alpha % 360.0) + 360.0) % 360.0
         val eot = (l - alphaNorm) * 4.0
 
         val dhuhrDec = 12.0 + tzOffsetHours - (lng / 15.0) - (eot / 60.0)
 
         val (fajrAngle, ishaAngle, ishaIntervalMin) = when (method) {
-            0 -> Triple(18.0, 17.0, 0.0)   // Muslim World League
-            1 -> Triple(15.0, 15.0, 0.0)   // ISNA
-            2 -> Triple(19.5, 17.5, 0.0)   // Egyptian General Authority
-            3 -> Triple(18.5, 0.0, 90.0)   // Umm al-Qura
-            4 -> Triple(18.0, 18.0, 0.0)   // Karachi
-            5 -> Triple(17.7, 14.0, 0.0)   // Tehran
-            6 -> Triple(16.0, 14.0, 0.0)   // Shia Ithna Ashari
+            0 -> Triple(18.5, 0.0, 90.0)  // Umm Al-Qura
+            1 -> Triple(18.0, 17.0, 0.0)  // Muslim World League
+            2 -> Triple(15.0, 15.0, 0.0)  // ISNA
+            3 -> Triple(19.5, 17.5, 0.0)  // Egyptian General Authority
+            4 -> Triple(18.0, 18.0, 0.0)  // Karachi
+            5 -> Triple(12.0, 12.0, 0.0)  // UOIF France
+            6 -> Triple(18.0, 17.5, 0.0)  // Kuwait
+            7 -> Triple(18.0, 0.0, 90.0)  // Qatar
             else -> Triple(18.0, 17.0, 0.0)
         }
 
         val latRad = Math.toRadians(lat)
-        fun hourAngle(altDeg: Double): Double {
-            val altRad = Math.toRadians(altDeg)
+
+        fun hourAngle(altitudeDeg: Double): Double {
+            val altRad = Math.toRadians(altitudeDeg)
             val cosH = (sin(altRad) - sin(latRad) * sin(delta)) / (cos(latRad) * cosDelta)
-            return Math.toDegrees(acos(cosH.coerceIn(-1.0, 1.0)))
+            val clamped = cosH.coerceIn(-1.0, 1.0)
+            return Math.toDegrees(acos(clamped)) / 15.0
         }
 
-        val sunRiseSetH = hourAngle(-0.8333)
-        val sunriseDec = dhuhrDec - (sunRiseSetH / 15.0)
-        val sunsetDec = dhuhrDec + (sunRiseSetH / 15.0)
+        val fajrHa = hourAngle(-fajrAngle)
+        val sunriseHa = hourAngle(-0.8333)
 
-        val fajrH = hourAngle(-fajrAngle)
-        val fajrDec = dhuhrDec - (fajrH / 15.0)
+        val shadowMultiplier = if (madhab == 2) 2.0 else 1.0
+        val asrAltRad = atan(1.0 / (shadowMultiplier + tan(abs(latRad - delta))))
+        val asrAltDeg = Math.toDegrees(asrAltRad)
+        val asrHa = hourAngle(asrAltDeg)
 
-        val shadowFactor = if (madhab == 1) 2.0 else 1.0
-        val zenithDiff = abs(latRad - delta)
-        val asrAltRad = atan(1.0 / (shadowFactor + tan(zenithDiff)))
-        val asrDec = dhuhrDec + (hourAngle(Math.toDegrees(asrAltRad)) / 15.0)
+        val fajrDec = dhuhrDec - fajrHa
+        val sunriseDec = dhuhrDec - sunriseHa
+        val asrDec = dhuhrDec + asrHa
+        val maghribDec = dhuhrDec + sunriseHa
 
-        val maghribDec = sunsetDec
-        val ishaDec = if (ishaIntervalMin > 0) maghribDec + (ishaIntervalMin / 60.0) else dhuhrDec + (hourAngle(-ishaAngle) / 15.0)
-
-        fun decToMs(decHours: Double): Long {
-            val h = decHours.toInt()
-            val m = ((decHours - h) * 60).toInt()
-            val s = ((((decHours - h) * 60) - m) * 60).toInt()
-            val ldt = LocalDateTime.of(year, month, day, ((h % 24) + 24) % 24, ((m % 60) + 60) % 60, ((s % 60) + 60) % 60)
-            return ldt.atZone(zone).toInstant().toEpochMilli()
+        val ishaDec = if (ishaIntervalMin > 0.0) {
+            maghribDec + (ishaIntervalMin / 60.0)
+        } else {
+            dhuhrDec + hourAngle(-ishaAngle)
         }
+
+        val midnightDec = (zonedDateTime.toLocalDate().atStartOfDay(zone).toInstant().toEpochMilli())
+
+        fun decimalHoursToEpochMs(hours: Double): Long {
+            val millisInDay = (hours * 3600.0 * 1000.0).toLong()
+            return midnightDec + millisInDay
+        }
+
+        val now = System.currentTimeMillis()
+
+        val fajrEpoch = decimalHoursToEpochMs(fajrDec)
+        val sunriseEpoch = decimalHoursToEpochMs(sunriseDec)
+        val dhuhrEpoch = decimalHoursToEpochMs(dhuhrDec)
+        val asrEpoch = decimalHoursToEpochMs(asrDec)
+        val maghribEpoch = decimalHoursToEpochMs(maghribDec)
+        val ishaEpoch = decimalHoursToEpochMs(ishaDec)
 
         return listOf(
-            PrayerTimeItem(PrayerName.FAJR, Date(decToMs(fajrDec))),
-            PrayerTimeItem(PrayerName.SUNRISE, Date(decToMs(sunriseDec))),
-            PrayerTimeItem(PrayerName.DHUHR, Date(decToMs(dhuhrDec))),
-            PrayerTimeItem(PrayerName.ASR, Date(decToMs(asrDec))),
-            PrayerTimeItem(PrayerName.MAGHRIB, Date(decToMs(maghribDec))),
-            PrayerTimeItem(PrayerName.ISHA, Date(decToMs(ishaDec)))
+            PrayerScheduleItem(
+                name = "Fajr",
+                timeMs = fajrEpoch,
+                icon = "🌅",
+                isPassed = fajrEpoch < now
+            ),
+            PrayerScheduleItem(
+                name = "Sunrise",
+                timeMs = sunriseEpoch,
+                icon = "☀️",
+                isPassed = sunriseEpoch < now
+            ),
+            PrayerScheduleItem(
+                name = "Dhuhr",
+                timeMs = dhuhrEpoch,
+                icon = "☀️",
+                isPassed = dhuhrEpoch < now
+            ),
+            PrayerScheduleItem(
+                name = "Asr",
+                timeMs = asrEpoch,
+                icon = "🌤️",
+                isPassed = asrEpoch < now
+            ),
+            PrayerScheduleItem(
+                name = "Maghrib",
+                timeMs = maghribEpoch,
+                icon = "🌇",
+                isPassed = maghribEpoch < now
+            ),
+            PrayerScheduleItem(
+                name = "Isha",
+                timeMs = ishaEpoch,
+                icon = "🌌",
+                isPassed = ishaEpoch < now
+            )
         )
     }
 }

@@ -1,96 +1,147 @@
 package com.parkcircus.prayerapp.ui.components
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.parkcircus.prayerapp.data.model.PrayerTimeItem
+import com.parkcircus.prayerapp.data.model.PrayerScheduleItem
+import java.text.SimpleDateFormat
+import java.util.*
+import java.util.concurrent.TimeUnit
 
 @Composable
-fun ObligatoryCountdownCard(upcomingPrayer: PrayerTimeItem?, nowMs: Long) {
-    if (upcomingPrayer == null) return
+fun ObligatoryCountdownCard(
+    prayers: List<PrayerScheduleItem>,
+    currentTimeMs: Long = System.currentTimeMillis(),
+    modifier: Modifier = Modifier
+) {
+    // Exclude Sunrise from obligatory prayers for next prayer determination if desired, or include it as transitional
+    val upcomingPrayers = remember(prayers, currentTimeMs) {
+        prayers.filter { it.timeMs > currentTimeMs }
+    }
 
-    val diffMs = (upcomingPrayer.timeMs - nowMs).coerceAtLeast(0)
-    val hours = diffMs / 3600000
-    val mins = (diffMs % 3600000) / 60000
-    val secs = (diffMs % 60000) / 1000
+    val nextPrayer = upcomingPrayers.firstOrNull() ?: prayers.firstOrNull()
+    val prevPrayer = remember(prayers, currentTimeMs) {
+        prayers.lastOrNull { it.timeMs <= currentTimeMs } ?: prayers.lastOrNull()
+    }
+
+    val timeRemainingMs = if (nextPrayer != null) {
+        if (nextPrayer.timeMs >= currentTimeMs) nextPrayer.timeMs - currentTimeMs
+        else (nextPrayer.timeMs + 24 * 3600 * 1000L) - currentTimeMs
+    } else 0L
+
+    val hours = TimeUnit.MILLISECONDS.toHours(timeRemainingMs)
+    val minutes = TimeUnit.MILLISECONDS.toMinutes(timeRemainingMs) % 60
+    val seconds = TimeUnit.MILLISECONDS.toSeconds(timeRemainingMs) % 60
+    val formattedCountdown = String.format(Locale.US, "%02d:%02d:%02d", hours, minutes, seconds)
+
+    val progress = remember(prevPrayer, nextPrayer, currentTimeMs) {
+        if (prevPrayer != null && nextPrayer != null && nextPrayer.timeMs > prevPrayer.timeMs) {
+            val totalSpan = (nextPrayer.timeMs - prevPrayer.timeMs).toFloat()
+            val elapsed = (currentTimeMs - prevPrayer.timeMs).toFloat()
+            (elapsed / totalSpan).coerceIn(0f, 1f)
+        } else 0.5f
+    }
 
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF0C142B)),
-        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF1D283A))
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF0F172A))
     ) {
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "UPCOMING OBLIGATORY TIMER",
-                    fontSize = 9.sp,
-                    fontWeight = FontWeight.Black,
-                    letterSpacing = 0.8.sp,
-                    color = Color(0xFF94A3B8)
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(Color(0xFF064E3B).copy(alpha = 0.6f), Color(0xFF0F172A))
+                    )
                 )
-                Surface(
-                    shape = RoundedCornerShape(4.dp),
-                    color = Color(0x2210B981)
+                .padding(16.dp)
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text(
+                            text = "NEXT PRAYER",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF34D399),
+                            letterSpacing = 1.sp
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = nextPrayer?.name ?: "Fajr",
+                            fontSize = 22.sp,
+                            fontWeight = FontWeight.Black,
+                            color = Color.White
+                        )
+                    }
+
+                    if (nextPrayer != null) {
+                        val prayerTimeFormatted = SimpleDateFormat("hh:mm a", Locale.US).format(Date(nextPrayer.timeMs))
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text(
+                                text = "ADHAN AT",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.Gray
+                            )
+                            Text(
+                                text = prayerTimeFormatted,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFFA7F3D0)
+                            )
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(4.dp))
+
+                // Digital Countdown Display
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "NOAA ENGINE",
-                        fontSize = 8.sp,
-                        fontWeight = FontWeight.Black,
-                        color = Color(0xFF10B981),
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                        text = "-$formattedCountdown",
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 28.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color(0xFFFDE68A)
                     )
                 }
-            }
 
-            Spacer(modifier = Modifier.height(10.dp))
+                Spacer(Modifier.height(4.dp))
 
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center
-            ) {
-                Text(upcomingPrayer.icon, fontSize = 24.sp)
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = upcomingPrayer.name.displayName,
-                    fontSize = 26.sp,
-                    fontWeight = FontWeight.Black,
-                    color = Color.White
-                )
-            }
-
-            Spacer(modifier = Modifier.height(6.dp))
-
-            Row(verticalAlignment = Alignment.Bottom) {
-                Text(
-                    text = "in ",
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color(0xFF94A3B8)
-                )
-                Text(
-                    text = "${hours}h ${mins}m ${secs}s",
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 24.sp,
-                    fontWeight = FontWeight.Black,
-                    color = Color(0xFF10B981)
+                LinearProgressIndicator(
+                    progress = { progress },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(6.dp),
+                    color = Color(0xFF10B981),
+                    trackColor = Color(0x3310B981)
                 )
             }
         }

@@ -1,95 +1,113 @@
 package com.parkcircus.prayerapp.ui.components
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.parkcircus.prayerapp.data.model.PrayerName
-import com.parkcircus.prayerapp.data.model.PrayerTimeItem
+import com.parkcircus.prayerapp.data.model.PrayerAlertSetting
+import com.parkcircus.prayerapp.data.model.PrayerScheduleItem
 import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+import java.util.*
 
 @Composable
 fun PrayerRowItem(
-    prayer: PrayerTimeItem,
-    nowMs: Long
+    prayer: PrayerScheduleItem,
+    isNext: Boolean = false,
+    alertSetting: PrayerAlertSetting? = null,
+    onToggleAlert: ((String, Boolean) -> Unit)? = null,
+    modifier: Modifier = Modifier
 ) {
-    val isSunrise = prayer.name == PrayerName.SUNRISE
-    val isPassed = nowMs > prayer.timeMs
-
-    val timeFormatter = remember { SimpleDateFormat("hh:mm a", Locale.US) }
-    val formattedTime = remember(prayer.timeMs) {
-        timeFormatter.format(Date(prayer.timeMs))
-    }
+    val prayerKey = prayer.name.lowercase(Locale.ROOT)
+    val isAlertActive = alertSetting?.enabled ?: false
+    val formattedTime = SimpleDateFormat("hh:mm a", Locale.US).format(Date(prayer.timeMs))
 
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
         colors = CardDefaults.cardColors(
-            containerColor = when {
-                isSunrise -> Color(0xFF0A101D)
-                isPassed -> Color(0xFF080D1A)
-                else -> Color(0xFF0F172A)
-            }
-        ),
-        border = if (!isPassed && !isSunrise) {
-            androidx.compose.foundation.BorderStroke(1.dp, Color(0x3334D399))
-        } else null
+            containerColor = if (isNext) Color(0xFF064E3B) else Color(0xFF0F172A)
+        )
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(horizontal = 14.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = prayer.icon,
-                    fontSize = 18.sp
+                    text = prayer.icon.ifEmpty { "🕌" },
+                    fontSize = 20.sp
                 )
                 Spacer(Modifier.width(12.dp))
                 Column {
-                    Text(
-                        text = prayer.name.displayName,
-                        fontSize = 14.sp,
-                        fontWeight = if (!isPassed && !isSunrise) FontWeight.Bold else FontWeight.Medium,
-                        color = when {
-                            isSunrise -> Color(0xFF94A3B8)
-                            isPassed -> Color.Gray
-                            else -> Color.White
-                        }
-                    )
-                    if (isSunrise) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            text = "Shuruq (Astronomical Sunrise)",
-                            fontSize = 9.sp,
-                            color = Color(0xFF64748B)
+                            text = prayer.name,
+                            fontWeight = if (isNext) FontWeight.Black else FontWeight.Bold,
+                            fontSize = 15.sp,
+                            color = if (isNext) Color(0xFF6EE7B7) else Color.White
+                        )
+                        if (isNext) {
+                            Spacer(Modifier.width(8.dp))
+                            Surface(
+                                color = Color(0xFF10B981),
+                                shape = RoundedCornerShape(4.dp)
+                            ) {
+                                Text(
+                                    text = "NEXT",
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.Black,
+                                    color = Color.White,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
+                    }
+                    if (prayer.isPassed) {
+                        Text(
+                            text = "Completed",
+                            fontSize = 10.sp,
+                            color = Color.Gray
                         )
                     }
                 }
             }
 
-            Text(
-                text = formattedTime,
-                fontFamily = FontFamily.Monospace,
-                fontSize = 14.sp,
-                fontWeight = if (!isPassed && !isSunrise) FontWeight.Black else FontWeight.Bold,
-                color = when {
-                    isSunrise -> Color(0xFF94A3B8)
-                    isPassed -> Color.Gray
-                    else -> Color(0xFFA7F3D0)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = formattedTime,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (isNext) Color(0xFFFDE68A) else Color(0xFFA7F3D0)
+                )
+
+                if (onToggleAlert != null && !prayer.name.equals("Sunrise", ignoreCase = true)) {
+                    Spacer(Modifier.width(8.dp))
+                    IconButton(
+                        onClick = { onToggleAlert(prayerKey, !isAlertActive) },
+                        modifier = Modifier.size(32.dp)
+                    ) {
+                        Icon(
+                            imageVector = if (isAlertActive) Icons.Filled.Notifications else Icons.Outlined.Notifications,
+                            contentDescription = "Toggle Alert",
+                            tint = if (isAlertActive) Color(0xFFFBBF24) else Color.Gray,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                 }
-            )
+            }
         }
     }
 }

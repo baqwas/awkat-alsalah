@@ -13,7 +13,7 @@ object HijriCalendarEngine {
         val instant = Instant.ofEpochMilli(epochMs)
         val localDate = LocalDate.ofInstant(instant, ZoneId.systemDefault())
 
-        val gregorianFormatter = DateTimeFormatter.ofPattern("EEE, MMM d", Locale.US)
+        val gregorianFormatter = DateTimeFormatter.ofPattern("EEE, MMM d, yyyy", Locale.US)
         val gregorianString = localDate.format(gregorianFormatter)
 
         val hijriDate = HijrahDate.from(localDate)

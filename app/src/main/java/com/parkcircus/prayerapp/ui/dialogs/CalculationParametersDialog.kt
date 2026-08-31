@@ -1,232 +1,182 @@
 package com.parkcircus.prayerapp.ui.dialogs
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.PrimaryTabRow
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Tab
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.parkcircus.prayerapp.data.model.CalculationMethod
+import com.parkcircus.prayerapp.data.model.Madhab
 
-data class CalculationMethodInfo(
-    val name: String,
-    val description: String
-)
-
-val CALCULATION_METHODS = listOf(
-    CalculationMethodInfo("Muslim World League", "Fajr: 18.0°, Isha: 17.0°"),
-    CalculationMethodInfo("Islamic Society of North America (ISNA)", "Fajr: 15.0°, Isha: 15.0°"),
-    CalculationMethodInfo("Egyptian General Authority", "Fajr: 19.5°, Isha: 17.5°"),
-    CalculationMethodInfo("Umm al-Qura University, Makkah", "Fajr: 18.5°, Isha: 90 min after Maghrib"),
-    CalculationMethodInfo("Univ. of Islamic Sciences, Karachi", "Fajr: 18.0°, Isha: 18.0°"),
-    CalculationMethodInfo("Institute of Geophysics, Univ. of Tehran", "Fajr: 17.7°, Isha: 14.0°"),
-    CalculationMethodInfo("Shia Ithna Ashari (Leva Research)", "Fajr: 16.0°, Isha: 14.0°")
-)
-
-val ASR_MADHABS = listOf(
-    "Standard (Shafi'i, Maliki, Hanbali)" to "Shadow length equal to object (1x)",
-    "Hanafi" to "Shadow length twice the object (2x)"
-)
-
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CalculationParametersDialog(
-    currentMethod: Int,
-    currentMadhab: Int,
+    currentMethodId: Int,
+    currentMadhabId: Int,
     onSaveParameters: (Int, Int) -> Unit,
     onDismiss: () -> Unit
 ) {
-    var selectedMethod by remember { mutableIntStateOf(currentMethod.coerceIn(0, CALCULATION_METHODS.size - 1)) }
-    var selectedMadhab by remember { mutableIntStateOf(currentMadhab.coerceIn(0, ASR_MADHABS.size - 1)) }
-    var selectedTabIndex by remember { mutableIntStateOf(0) }
+    var selectedMethodId by remember { mutableStateOf(currentMethodId) }
+    var selectedMadhabId by remember { mutableStateOf(currentMadhabId) }
 
-    val tabTitles = listOf("Authority Method", "Asr Madhab")
+    val methods = listOf(
+        CalculationMethod.UMM_AL_QURA to "Umm Al-Qura (Makkah: Fajr 18.5°, Isha +90m)",
+        CalculationMethod.MUSLIM_WORLD_LEAGUE to "Muslim World League (Fajr 18°, Isha 17°)",
+        CalculationMethod.ISNA to "Islamic Society of North America (Fajr 15°, Isha 15°)",
+        CalculationMethod.EGYPTIAN to "Egyptian General Survey (Fajr 19.5°, Isha 17.5°)",
+        CalculationMethod.KARACHI to "Univ. of Islamic Sciences Karachi (Fajr 18°, Isha 18°)",
+        CalculationMethod.UOIF to "Union of Islamic Org. of France (Fajr 12°, Isha 12°)",
+        CalculationMethod.KUWAIT to "Kuwait Ministry of Awqaf (Fajr 18°, Isha 17.5°)",
+        CalculationMethod.QATAR to "Qatar Ministry of Endowments (Fajr 18°, Isha +90m)"
+    )
+
+    val madhabs = listOf(
+        Madhab.SHAFI to "Standard / Shafi'i, Maliki, Hanbali (Shadow 1x)",
+        Madhab.HANAFI to "Hanafi Juristic School (Shadow 2x)"
+    )
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "Calculation Settings",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold
+                Icon(
+                    Icons.Default.Settings,
+                    contentDescription = null,
+                    tint = Color(0xFF34D399),
+                    modifier = Modifier.size(22.dp)
                 )
-                IconButton(onClick = onDismiss) {
-                    Icon(Icons.Default.Close, contentDescription = "Close")
-                }
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    "Calculation Parameters",
+                    fontWeight = FontWeight.Black,
+                    fontSize = 16.sp,
+                    color = Color.White
+                )
             }
         },
         text = {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                PrimaryTabRow(
-                    selectedTabIndex = selectedTabIndex,
-                    containerColor = MaterialTheme.colorScheme.surface
-                ) {
-                    tabTitles.forEachIndexed { index, title ->
-                        Tab(
-                            selected = selectedTabIndex == index,
-                            onClick = { selectedTabIndex = index },
-                            text = {
-                                Text(
-                                    text = title,
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = if (selectedTabIndex == index) FontWeight.Bold else FontWeight.Normal
-                                )
-                            }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 480.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                // Calculation Method Authority Section
+                Text(
+                    "CONVENTION / AUTHORITY",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF34D399),
+                    letterSpacing = 1.sp
+                )
+
+                methods.forEach { (method, description) ->
+                    val isSelected = selectedMethodId == method.id
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { selectedMethodId = method.id },
+                        shape = RoundedCornerShape(8.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = if (isSelected) Color(0xFF064E3B) else Color(0xFF0F172A)
                         )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                when (selectedTabIndex) {
-                    0 -> {
-                        LazyColumn(
+                    ) {
+                        Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(320.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                                .padding(10.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            itemsIndexed(CALCULATION_METHODS) { index, method ->
-                                val isSelected = index == selectedMethod
-                                Card(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .selectable(
-                                            selected = isSelected,
-                                            onClick = { selectedMethod = index },
-                                            role = Role.RadioButton
-                                        ),
-                                    colors = CardDefaults.cardColors(
-                                        containerColor = if (isSelected)
-                                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
-                                        else
-                                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
-                                    ),
-                                    shape = RoundedCornerShape(12.dp)
-                                ) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(12.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        RadioButton(
-                                            selected = isSelected,
-                                            onClick = null
-                                        )
-                                        Spacer(modifier = Modifier.width(12.dp))
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(
-                                                text = method.name,
-                                                style = MaterialTheme.typography.bodyMedium,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = MaterialTheme.colorScheme.onSurface
-                                            )
-                                            Text(
-                                                text = method.description,
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
-                                    }
-                                }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = method.displayName,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 12.sp,
+                                    color = if (isSelected) Color(0xFF6EE7B7) else Color.White
+                                )
+                                Text(
+                                    text = description,
+                                    fontSize = 10.sp,
+                                    color = if (isSelected) Color(0xFFA7F3D0) else Color.Gray
+                                )
+                            }
+                            if (isSelected) {
+                                Icon(
+                                    Icons.Default.Check,
+                                    contentDescription = null,
+                                    tint = Color(0xFF10B981),
+                                    modifier = Modifier.size(18.dp)
+                                )
                             }
                         }
                     }
-                    1 -> {
-                        Column(
+                }
+
+                HorizontalDivider(color = Color(0x2234D399), thickness = 1.dp)
+
+                // Asr Juristic School / Madhab Section
+                Text(
+                    "ASR JURISTIC SCHOOL (MADHAB)",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF34D399),
+                    letterSpacing = 1.sp
+                )
+
+                madhabs.forEach { (madhab, description) ->
+                    val isSelected = selectedMadhabId == madhab.id
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { selectedMadhabId = madhab.id },
+                        shape = RoundedCornerShape(8.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = if (isSelected) Color(0xFF064E3B) else Color(0xFF0F172A)
+                        )
+                    ) {
+                        Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(vertical = 8.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                                .padding(10.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = "Select Asr prayer shadow calculation standard:",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-
-                            ASR_MADHABS.forEachIndexed { index, (name, description) ->
-                                val isSelected = index == selectedMadhab
-                                Card(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .selectable(
-                                            selected = isSelected,
-                                            onClick = { selectedMadhab = index },
-                                            role = Role.RadioButton
-                                        ),
-                                    colors = CardDefaults.cardColors(
-                                        containerColor = if (isSelected)
-                                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
-                                        else
-                                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
-                                    ),
-                                    shape = RoundedCornerShape(12.dp)
-                                ) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(14.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        RadioButton(
-                                            selected = isSelected,
-                                            onClick = null
-                                        )
-                                        Spacer(modifier = Modifier.width(12.dp))
-                                        Column {
-                                            Text(
-                                                text = name,
-                                                style = MaterialTheme.typography.bodyLarge,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = MaterialTheme.colorScheme.onSurface
-                                            )
-                                            Text(
-                                                text = description,
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
-                                    }
-                                }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = madhab.displayName,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 12.sp,
+                                    color = if (isSelected) Color(0xFF6EE7B7) else Color.White
+                                )
+                                Text(
+                                    text = description,
+                                    fontSize = 10.sp,
+                                    color = if (isSelected) Color(0xFFA7F3D0) else Color.Gray
+                                )
+                            }
+                            if (isSelected) {
+                                Icon(
+                                    Icons.Default.Check,
+                                    contentDescription = null,
+                                    tint = Color(0xFF10B981),
+                                    modifier = Modifier.size(18.dp)
+                                )
                             }
                         }
                     }
@@ -236,23 +186,15 @@ fun CalculationParametersDialog(
         confirmButton = {
             Button(
                 onClick = {
-                    onSaveParameters(selectedMethod, selectedMadhab)
+                    onSaveParameters(selectedMethodId, selectedMadhabId)
                     onDismiss()
                 },
-                shape = RoundedCornerShape(10.dp)
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981))
             ) {
-                Icon(Icons.Default.Check, contentDescription = null)
-                Spacer(modifier = Modifier.width(6.dp))
-                Text("Apply")
+                Text("Apply & Recalculate", color = Color.White, fontWeight = FontWeight.Bold)
             }
         },
-        dismissButton = {
-            OutlinedButton(
-                onClick = onDismiss,
-                shape = RoundedCornerShape(10.dp)
-            ) {
-                Text("Cancel")
-            }
-        }
+        containerColor = Color(0xFF0D1424),
+        shape = RoundedCornerShape(16.dp)
     )
 }

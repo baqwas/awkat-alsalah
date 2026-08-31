@@ -4,12 +4,17 @@
     <string name="app_name">Awkat Al-Salah</string>
     <string name="app_tagline">Efemérides Solares de Precisión y Motor de Oración Islámica</string>
     <string name="selected_location">Ubicación Seleccionada</string>
+    <string name="notification_channel_name">Alertas de Oración</string>
+    <string name="notification_channel_description">Alarmas importantes programadas para oraciones islámicas diarias y Adhan</string>
 
     <!-- Navigation Tabs -->
     <string name="tab_prayers">Oraciones</string>
     <string name="tab_map">Mapa</string>
     <string name="tab_qibla">Alquibla</string>
     <string name="tab_settings">Ajustes</string>
+    <string name="tab_alerts">Alertas</string>
+    <string name="tab_range">Rango</string>
+    <string name="tab_about">Acerca de</string>
 
     <!-- Prayer Names -->
     <string name="prayer_imsak">Imsak</string>
@@ -62,4 +67,10 @@
     <string name="saved_in_places">Guardado en Lugares</string>
     <string name="delete_location">Eliminar Ubicación</string>
     <string name="search_location_hint">Buscar ciudad, dirección o lugar…</string>
+
+    <!-- Language Switcher -->
+    <string name="language">Idioma</string>
+    <string name="language_english">English</string>
+    <string name="language_german">Deutsch</string>
+    <string name="language_spanish">Español</string>
 </resources>

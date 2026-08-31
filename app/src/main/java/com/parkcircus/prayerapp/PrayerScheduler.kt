@@ -1,141 +1,84 @@
 package com.parkcircus.prayerapp
 
-import android.annotation.SuppressLint
 import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Build
-import android.util.Log
-import com.parkcircus.prayerapp.data.PrayerAlertSetting
-import com.parkcircus.prayerapp.data.model.PrayerName
-import com.parkcircus.prayerapp.data.model.PrayerTimeItem
+import com.parkcircus.prayerapp.data.model.PrayerScheduleItem
+import java.util.Locale
 
 object PrayerScheduler {
-    private const val TAG = "PrayerScheduler"
 
-    @SuppressLint("ScheduleExactAlarm")
-    fun updateCalculatedSchedules(
+    const val EXTRA_PRAYER_NAME = "extra_prayer_name"
+    const val EXTRA_PRAYER_TIME = "extra_prayer_time"
+    const val EXTRA_PRAYER_ICON = "extra_prayer_icon"
+    const val EXTRA_ALERT_SOUND = "extra_alert_sound"
+
+    fun scheduleAlarms(
         context: Context,
-        items: List<PrayerTimeItem>,
-        alerts: Map<String, PrayerAlertSetting>? = null,
-        preAdhanMinutes: Int = 10,
-        imsakEnabled: Boolean = true
+        prayers: List<PrayerScheduleItem>,
+        soundPreferences: Map<String, String> = emptyMap(),
+        enabledMap: Map<String, Boolean> = emptyMap()
     ) {
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
         val now = System.currentTimeMillis()
 
-        // 1. Schedule standard Adhan alarms
-        for (item in items) {
-            val prayerKey = item.name.key
-            val prayerDisplayName = item.name.displayName
+        prayers.forEachIndexed { index, prayer ->
+            val prayerKey = prayer.name.lowercase(Locale.ROOT)
+            val isEnabled = enabledMap[prayerKey] ?: true
 
-            val alertSetting = alerts?.get(prayerKey)
-            val isEnabled = alertSetting?.enabled ?: (item.name != PrayerName.SUNRISE)
-            val soundKey = alertSetting?.soundKey ?: "makkah_adhan"
-            val shouldVibrate = alertSetting?.vibrate ?: true
+            if (isEnabled && prayer.timeMs > now) {
+                val soundKey = soundPreferences[prayerKey] ?: "makkah_adhan"
 
-            val requestCode = when (item.name) {
-                PrayerName.FAJR -> 201
-                PrayerName.SUNRISE -> 202
-                PrayerName.DHUHR -> 203
-                PrayerName.ASR -> 204
-                PrayerName.MAGHRIB -> 205
-                PrayerName.ISHA -> 206
-            }
-
-            val intent = Intent(context, PrayerNotificationReceiver::class.java).apply {
-                putExtra("prayer_name", prayerDisplayName)
-                putExtra("prayer_icon", item.icon)
-                putExtra("sound_key", soundKey)
-                putExtra("should_vibrate", shouldVibrate)
-                putExtra("is_pre_reminder", false)
-            }
-
-            val pendingIntent = PendingIntent.getBroadcast(
-                context,
-                requestCode,
-                intent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
-
-            alarmManager.cancel(pendingIntent)
-
-            if (isEnabled && item.timeMs > now) {
-                scheduleExactAlarm(alarmManager, item.timeMs, pendingIntent)
-                Log.d(TAG, "Scheduled Adhan: $prayerDisplayName at ${item.timeMs}")
-            }
-
-            // 2. Schedule Pre-Adhan Preparation Reminder (10m / 15m prior)
-            if (isEnabled && preAdhanMinutes > 0 && item.name != PrayerName.SUNRISE) {
-                val preTimeMs = item.timeMs - (preAdhanMinutes * 60 * 1000)
-                val preRequestCode = requestCode + 1000
-
-                val preIntent = Intent(context, PrayerNotificationReceiver::class.java).apply {
-                    putExtra("prayer_name", prayerDisplayName)
-                    putExtra("prayer_icon", item.icon)
-                    putExtra("sound_key", "subtle_chime")
-                    putExtra("should_vibrate", true)
-                    putExtra("is_pre_reminder", true)
-                    putExtra("pre_minutes", preAdhanMinutes)
+                val intent = Intent(context, PrayerNotificationReceiver::class.java).apply {
+                    putExtra(EXTRA_PRAYER_NAME, prayer.name)
+                    putExtra(EXTRA_PRAYER_TIME, prayer.timeMs)
+                    putExtra(EXTRA_PRAYER_ICON, prayer.icon)
+                    putExtra(EXTRA_ALERT_SOUND, soundKey)
                 }
 
-                val prePendingIntent = PendingIntent.getBroadcast(
-                    context,
-                    preRequestCode,
-                    preIntent,
+                val requestCode = 1000 + index
+                val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                )
-
-                alarmManager.cancel(prePendingIntent)
-
-                if (preTimeMs > now) {
-                    scheduleExactAlarm(alarmManager, preTimeMs, prePendingIntent)
-                    Log.d(TAG, "Scheduled Pre-Adhan ($preAdhanMinutes min prior) for $prayerDisplayName")
+                } else {
+                    PendingIntent.FLAG_UPDATE_CURRENT
                 }
-            }
-        }
 
-        // 3. Schedule Imsak (Suhoor Cutoff) Alert for Fasting
-        val fajrItem = items.find { it.name == PrayerName.FAJR }
-        if (imsakEnabled && fajrItem != null) {
-            val imsakTimeMs = fajrItem.timeMs - (10 * 60 * 1000)
-            val imsakIntent = Intent(context, PrayerNotificationReceiver::class.java).apply {
-                putExtra("prayer_name", "Imsak (Suhoor End)")
-                putExtra("prayer_icon", "🥣")
-                putExtra("sound_key", "subtle_chime")
-                putExtra("should_vibrate", true)
-                putExtra("is_imsak", true)
-            }
+                val pendingIntent = PendingIntent.getBroadcast(context, requestCode, intent, flags)
 
-            val imsakPending = PendingIntent.getBroadcast(
-                context,
-                299,
-                imsakIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
-
-            alarmManager.cancel(imsakPending)
-            if (imsakTimeMs > now) {
-                scheduleExactAlarm(alarmManager, imsakTimeMs, imsakPending)
-                Log.d(TAG, "Scheduled Imsak warning at $imsakTimeMs")
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    alarmManager.setExactAndAllowWhileIdle(
+                        AlarmManager.RTC_WAKEUP,
+                        prayer.timeMs,
+                        pendingIntent
+                    )
+                } else {
+                    alarmManager.setExact(
+                        AlarmManager.RTC_WAKEUP,
+                        prayer.timeMs,
+                        pendingIntent
+                    )
+                }
             }
         }
     }
 
-    private fun scheduleExactAlarm(alarmManager: AlarmManager, triggerMs: Long, pendingIntent: PendingIntent) {
-        try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && alarmManager.canScheduleExactAlarms()) {
-                    alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerMs, pendingIntent)
-                } else {
-                    alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerMs, pendingIntent)
-                }
+    fun cancelAllAlarms(context: Context, totalCount: Int = 10) {
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+        for (i in 0 until totalCount) {
+            val intent = Intent(context, PrayerNotificationReceiver::class.java)
+            val requestCode = 1000 + i
+            val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
             } else {
-                alarmManager.setExact(AlarmManager.RTC_WAKEUP, triggerMs, pendingIntent)
+                PendingIntent.FLAG_NO_CREATE
             }
-        } catch (e: Exception) {
-            Log.e(TAG, "Alarm schedule error: ${e.message}")
+            val pendingIntent = PendingIntent.getBroadcast(context, requestCode, intent, flags)
+            if (pendingIntent != null) {
+                alarmManager.cancel(pendingIntent)
+                pendingIntent.cancel()
+            }
         }
     }
 }

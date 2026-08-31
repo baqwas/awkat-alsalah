@@ -3,12 +3,15 @@ package com.parkcircus.prayerapp.core
 import com.parkcircus.prayerapp.data.model.CalculationMethod
 import com.parkcircus.prayerapp.data.model.HighLatitudeRule
 import com.parkcircus.prayerapp.data.model.Madhab
-import java.util.Calendar
+import com.parkcircus.prayerapp.data.model.PrayerScheduleItem
+import java.time.Instant
+import java.time.ZoneId
+import java.time.ZonedDateTime
 import java.util.Date
 import java.util.TimeZone
 import kotlin.math.*
 
-data class RawPrayerTimes(
+data class PrayerTimes(
     val fajr: Date,
     val sunrise: Date,
     val dhuhr: Date,
@@ -19,143 +22,229 @@ data class RawPrayerTimes(
 
 object PrayerCalculator {
 
-    private fun d2r(d: Double) = d * Math.PI / 180.0
-    private fun r2d(r: Double) = r * 180.0 / Math.PI
+    fun calculate(
+        lat: Double,
+        lng: Double,
+        epochMs: Long,
+        method: CalculationMethod = CalculationMethod.UMM_AL_QURA,
+        madhab: Madhab = Madhab.SHAFI,
+        highLatitudeRule: HighLatitudeRule = HighLatitudeRule.MIDDLE_OF_NIGHT
+    ): List<PrayerScheduleItem> {
+        return calculate(
+            lat = lat,
+            lng = lng,
+            epochMs = epochMs,
+            methodId = method.id,
+            madhabId = madhab.id,
+            highLatRuleId = highLatitudeRule.id
+        )
+    }
 
-    private fun getJulianDay(year: Int, month: Int, day: Int, utcHour: Double): Double {
-        var y = year
-        var m = month
-        if (m <= 2) {
-            y -= 1
-            m += 12
+    fun calculate(
+        lat: Double,
+        lng: Double,
+        epochMs: Long,
+        methodId: Int,
+        madhabId: Int,
+        highLatRuleId: Int = 0
+    ): List<PrayerScheduleItem> {
+        val instant = Instant.ofEpochMilli(epochMs)
+        val zone = ZoneId.systemDefault()
+        val zonedDateTime = instant.atZone(zone)
+        val tzOffsetHours = zonedDateTime.offset.totalSeconds / 3600.0
+
+        val year = zonedDateTime.year
+        val month = zonedDateTime.monthValue
+        val day = zonedDateTime.dayOfMonth
+
+        val a = (14 - month) / 12
+        val y = year + 4800 - a
+        val m = month + 12 * a - 3
+        val jdn = day + (153 * m + 2) / 5 + 365 * y + y / 4 - y / 100 + y / 400 - 32045
+        val d = jdn - 2451545.0
+
+        val q = 280.459 + 0.98564736 * d
+        val l = ((q % 360.0) + 360.0) % 360.0
+        val g = (((357.529 + 0.98560028 * d) % 360.0) + 360.0) % 360.0
+        val gRad = Math.toRadians(g)
+        val lambda = l + 1.915 * sin(gRad) + 0.020 * sin(2 * gRad)
+        val lambdaRad = Math.toRadians(lambda)
+
+        val epsilon = 23.439 - 0.00000036 * d
+        val epsRad = Math.toRadians(epsilon)
+
+        val sinDelta = sin(epsRad) * sin(lambdaRad)
+        val delta = asin(sinDelta)
+        val cosDelta = cos(delta)
+
+        val alpha = Math.toDegrees(atan2(cos(epsRad) * sin(lambdaRad), cos(lambdaRad)))
+        val alphaNorm = ((alpha % 360.0) + 360.0) % 360.0
+        val eot = (l - alphaNorm) * 4.0
+
+        val dhuhrDec = 12.0 + tzOffsetHours - (lng / 15.0) - (eot / 60.0)
+
+        val fajrAngle: Double
+        val ishaAngle: Double
+        val ishaIntervalMin: Double
+
+        when (methodId) {
+            0 -> { fajrAngle = 18.5; ishaAngle = 0.0; ishaIntervalMin = 90.0 }
+            1 -> { fajrAngle = 18.0; ishaAngle = 17.0; ishaIntervalMin = 0.0 }
+            2 -> { fajrAngle = 15.0; ishaAngle = 15.0; ishaIntervalMin = 0.0 }
+            3 -> { fajrAngle = 19.5; ishaAngle = 17.5; ishaIntervalMin = 0.0 }
+            4 -> { fajrAngle = 18.0; ishaAngle = 18.0; ishaIntervalMin = 0.0 }
+            5 -> { fajrAngle = 12.0; ishaAngle = 12.0; ishaIntervalMin = 0.0 }
+            6 -> { fajrAngle = 18.0; ishaAngle = 17.5; ishaIntervalMin = 0.0 }
+            7 -> { fajrAngle = 18.0; ishaAngle = 0.0; ishaIntervalMin = 90.0 }
+            else -> { fajrAngle = 18.0; ishaAngle = 17.0; ishaIntervalMin = 0.0 }
         }
-        val a = floor(y / 100.0)
-        val b = 2 - a + floor(a / 4.0)
-        return floor(365.25 * (y + 4716)) + floor(30.6001 * (m + 1)) + day + b - 1524.5 + (utcHour / 24.0)
-    }
 
-    private fun computeSolarParameters(jd: Double): Pair<Double, Double> {
-        val t = (jd - 2451545.0) / 36525.0
-        var l0 = 280.46646 + t * (36000.76983 + t * 0.0003032)
-        l0 %= 360.0
-        if (l0 < 0) l0 += 360.0
+        val latRad = Math.toRadians(lat)
 
-        var m = 357.52911 + t * (35999.050291 - t * 0.0001537)
-        m %= 360.0
-        if (m < 0) m += 360.0
+        fun hourAngle(altitudeDeg: Double): Double {
+            val altRad = Math.toRadians(altitudeDeg)
+            val cosH = (sin(altRad) - sin(latRad) * sin(delta)) / (cos(latRad) * cosDelta)
+            val clamped = cosH.coerceIn(-1.0, 1.0)
+            return Math.toDegrees(acos(clamped)) / 15.0
+        }
 
-        val e = 0.016708634 - t * (0.000042037 + t * 0.0000001267)
-        val mRad = d2r(m)
-        val c = sin(mRad) * (1.914602 - t * (0.004817 + t * 0.000014)) +
-                sin(2 * mRad) * (0.019993 - t * 0.000101) +
-                sin(3 * mRad) * 0.000289
+        val fajrHa = hourAngle(-fajrAngle)
+        val sunriseHa = hourAngle(-0.8333)
 
-        val trueLong = l0 + c
-        val omega = 125.04 - 1934.136 * t
-        val lambda = trueLong - 0.00569 - 0.00478 * sin(d2r(omega))
-        val epsilon0 = 23.0 + (26.0 + (21.448 - t * (46.815 + t * (0.00059 - t * 0.001813))) / 60.0) / 60.0
-        val epsilon = epsilon0 + 0.00256 * cos(d2r(omega))
+        val shadowMultiplier = if (madhabId == 2) 2.0 else 1.0
+        val asrAltRad = atan(1.0 / (shadowMultiplier + tan(abs(latRad - delta))))
+        val asrAltDeg = Math.toDegrees(asrAltRad)
+        val asrHa = hourAngle(asrAltDeg)
 
-        val declination = r2d(asin(sin(d2r(epsilon)) * sin(d2r(lambda))))
-        val yVal = tan(d2r(epsilon) / 2.0) * tan(d2r(epsilon) / 2.0)
-        val l0Rad = d2r(l0)
+        val fajrDec = dhuhrDec - fajrHa
+        val sunriseDec = dhuhrDec - sunriseHa
+        val asrDec = dhuhrDec + asrHa
+        val maghribDec = dhuhrDec + sunriseHa
 
-        val eqTimeRad = yVal * sin(2 * l0Rad) -
-                2 * e * sin(mRad) +
-                4 * e * yVal * sin(mRad) * cos(2 * l0Rad) -
-                0.5 * yVal * yVal * sin(4 * l0Rad) -
-                1.25 * e * e * sin(2 * mRad)
-        val eqTime = r2d(eqTimeRad) * 4.0
+        val ishaDec = if (ishaIntervalMin > 0.0) {
+            maghribDec + (ishaIntervalMin / 60.0)
+        } else {
+            dhuhrDec + hourAngle(-ishaAngle)
+        }
 
-        return Pair(declination, eqTime)
-    }
+        val midnightEpochMs = zonedDateTime.toLocalDate().atStartOfDay(zone).toInstant().toEpochMilli()
 
-    private fun getHourAngle(lat: Double, decl: Double, alt: Double): Double? {
-        val latRad = d2r(lat)
-        val declRad = d2r(decl)
-        val altRad = d2r(alt)
+        fun decimalHoursToEpochMs(hours: Double): Long {
+            val millisInDay = (hours * 3600.0 * 1000.0).toLong()
+            return midnightEpochMs + millisInDay
+        }
 
-        val mole = sin(altRad) - sin(latRad) * sin(declRad)
-        val deno = cos(latRad) * cos(declRad)
-        val cosH = mole / deno
+        val now = System.currentTimeMillis()
 
-        if (cosH > 1.0 || cosH < -1.0) return null
-        return r2d(acos(cosH))
+        val fajrEpoch = decimalHoursToEpochMs(fajrDec)
+        val sunriseEpoch = decimalHoursToEpochMs(sunriseDec)
+        val dhuhrEpoch = decimalHoursToEpochMs(dhuhrDec)
+        val asrEpoch = decimalHoursToEpochMs(asrDec)
+        val maghribEpoch = decimalHoursToEpochMs(maghribDec)
+        val ishaEpoch = decimalHoursToEpochMs(ishaDec)
+
+        return listOf(
+            PrayerScheduleItem("Fajr", fajrEpoch, "🌅", fajrEpoch < now),
+            PrayerScheduleItem("Sunrise", sunriseEpoch, "☀️", sunriseEpoch < now),
+            PrayerScheduleItem("Dhuhr", dhuhrEpoch, "☀️", dhuhrEpoch < now),
+            PrayerScheduleItem("Asr", asrEpoch, "🌤️", asrEpoch < now),
+            PrayerScheduleItem("Maghrib", maghribEpoch, "🌇", maghribEpoch < now),
+            PrayerScheduleItem("Isha", ishaEpoch, "🌌", ishaEpoch < now)
+        )
     }
 
     fun calculatePrayerTimes(
         date: Date,
         latitude: Double,
         longitude: Double,
-        method: CalculationMethod,
-        madhab: Madhab,
-        highLatRule: HighLatitudeRule,
+        method: CalculationMethod = CalculationMethod.UMM_AL_QURA,
+        madhab: Madhab = Madhab.SHAFI,
+        highLatRule: HighLatitudeRule = HighLatitudeRule.MIDDLE_OF_NIGHT,
         timeZone: TimeZone = TimeZone.getDefault()
-    ): RawPrayerTimes {
-        val cal = Calendar.getInstance(timeZone).apply { time = date }
-        val year = cal.get(Calendar.YEAR)
-        val month = cal.get(Calendar.MONTH) + 1
-        val day = cal.get(Calendar.DAY_OF_MONTH)
-        val timezoneOffsetHours = timeZone.getOffset(date.time) / 3600000.0
+    ): PrayerTimes {
+        val instant = Instant.ofEpochMilli(date.time)
+        val zone = timeZone.toZoneId()
+        val zoned = instant.atZone(zone)
+        val tzOffsetHours = zoned.offset.totalSeconds / 3600.0
 
-        val jd = getJulianDay(year, month, day, 12.0)
-        val (declination, eqTime) = computeSolarParameters(jd)
+        val year = zoned.year
+        val month = zoned.monthValue
+        val day = zoned.dayOfMonth
 
-        // Solar Noon (Dhuhr)
-        val dhuhrHours = 12.0 + timezoneOffsetHours - (longitude / 15.0) - (eqTime / 60.0)
+        val a = (14 - month) / 12
+        val y = year + 4800 - a
+        val m = month + 12 * a - 3
+        val jdn = day + (153 * m + 2) / 5 + 365 * y + y / 4 - y / 100 + y / 400 - 32045
+        val d = jdn - 2451545.0
 
-        // Sunrise & Sunset (center of sun 50 arcminutes below horizon)
-        val sunAltSunriseSunset = -0.8333
-        val sunriseSunsetHA = getHourAngle(latitude, declination, sunAltSunriseSunset) ?: 90.0
+        val q = 280.459 + 0.98564736 * d
+        val l = ((q % 360.0) + 360.0) % 360.0
+        val g = (((357.529 + 0.98560028 * d) % 360.0) + 360.0) % 360.0
+        val gRad = Math.toRadians(g)
+        val lambda = l + 1.915 * sin(gRad) + 0.020 * sin(2 * gRad)
+        val lambdaRad = Math.toRadians(lambda)
 
-        val sunriseHours = dhuhrHours - (sunriseSunsetHA / 15.0)
-        val maghribHours = dhuhrHours + (sunriseSunsetHA / 15.0)
+        val epsilon = 23.439 - 0.00000036 * d
+        val epsRad = Math.toRadians(epsilon)
+        val sinDelta = sin(epsRad) * sin(lambdaRad)
+        val delta = asin(sinDelta)
+        val cosDelta = cos(delta)
+        val alpha = Math.toDegrees(atan2(cos(epsRad) * sin(lambdaRad), cos(lambdaRad)))
+        val alphaNorm = ((alpha % 360.0) + 360.0) % 360.0
+        val eot = (l - alphaNorm) * 4.0
 
-        // Fajr (Method Angle)
-        val fajrHA = getHourAngle(latitude, declination, -method.fajrAngle) ?: (sunriseSunsetHA + 15.0)
-        val fajrHours = dhuhrHours - (fajrHA / 15.0)
+        val dhuhrDec = 12.0 + tzOffsetHours - (longitude / 15.0) - (eot / 60.0)
 
-        // Asr (Shadow factor: Standard = 1, Hanafi = 2)
-        val shadowFactor = if (madhab == Madhab.HANAFI) 2.0 else 1.0
-        val asrAltRad = atan(1.0 / (shadowFactor + tan(abs(d2r(latitude - declination)))))
-        val asrHA = getHourAngle(latitude, declination, r2d(asrAltRad)) ?: 45.0
-        val asrHours = dhuhrHours + (asrHA / 15.0)
+        val fajrAngle: Double
+        val ishaAngle: Double
+        val ishaIntervalMin: Double
+        when (method.id) {
+            0 -> { fajrAngle = 18.5; ishaAngle = 0.0; ishaIntervalMin = 90.0 }
+            1 -> { fajrAngle = 18.0; ishaAngle = 17.0; ishaIntervalMin = 0.0 }
+            2 -> { fajrAngle = 15.0; ishaAngle = 15.0; ishaIntervalMin = 0.0 }
+            3 -> { fajrAngle = 19.5; ishaAngle = 17.5; ishaIntervalMin = 0.0 }
+            4 -> { fajrAngle = 18.0; ishaAngle = 18.0; ishaIntervalMin = 0.0 }
+            5 -> { fajrAngle = 12.0; ishaAngle = 12.0; ishaIntervalMin = 0.0 }
+            6 -> { fajrAngle = 18.0; ishaAngle = 17.5; ishaIntervalMin = 0.0 }
+            7 -> { fajrAngle = 18.0; ishaAngle = 0.0; ishaIntervalMin = 90.0 }
+            else -> { fajrAngle = 18.0; ishaAngle = 17.0; ishaIntervalMin = 0.0 }
+        }
 
-        // Isha (Method Angle or Fixed Interval)
-        val ishaHours = if (method.ishaIntervalMinutes != null) {
-            maghribHours + (method.ishaIntervalMinutes / 60.0)
+        val latRad = Math.toRadians(latitude)
+        fun hourAngle(altitudeDeg: Double): Double {
+            val altRad = Math.toRadians(altitudeDeg)
+            val cosH = (sin(altRad) - sin(latRad) * sin(delta)) / (cos(latRad) * cosDelta)
+            val clamped = cosH.coerceIn(-1.0, 1.0)
+            return Math.toDegrees(acos(clamped)) / 15.0
+        }
+
+        val fajrHa = hourAngle(-fajrAngle)
+        val sunriseHa = hourAngle(-0.8333)
+        val shadowMultiplier = if (madhab.id == 2) 2.0 else 1.0
+        val asrAltRad = atan(1.0 / (shadowMultiplier + tan(abs(latRad - delta))))
+        val asrAltDeg = Math.toDegrees(asrAltRad)
+        val asrHa = hourAngle(asrAltDeg)
+
+        val fajrDec = dhuhrDec - fajrHa
+        val sunriseDec = dhuhrDec - sunriseHa
+        val asrDec = dhuhrDec + asrHa
+        val maghribDec = dhuhrDec + sunriseHa
+        val ishaDec = if (ishaIntervalMin > 0.0) {
+            maghribDec + (ishaIntervalMin / 60.0)
         } else {
-            val ishaAngle = method.ishaAngle ?: 17.0
-            val ishaHA = getHourAngle(latitude, declination, -ishaAngle) ?: (sunriseSunsetHA + 15.0)
-            dhuhrHours + (ishaHA / 15.0)
+            dhuhrDec + hourAngle(-ishaAngle)
         }
 
-        fun toDate(hours: Double): Date {
-            val normalized = (hours + 24.0) % 24.0
-            val totalSeconds = (normalized * 3600.0).roundToLong()
-            val h = (totalSeconds / 3600).toInt()
-            val m = ((totalSeconds % 3600) / 60).toInt()
-            val s = (totalSeconds % 60).toInt()
+        val midnightEpochMs = zoned.toLocalDate().atStartOfDay(zone).toInstant().toEpochMilli()
+        fun decimalHoursToEpochMs(hours: Double): Long = midnightEpochMs + (hours * 3600.0 * 1000.0).toLong()
 
-            val c = Calendar.getInstance(timeZone).apply {
-                set(Calendar.YEAR, year)
-                set(Calendar.MONTH, month - 1)
-                set(Calendar.DAY_OF_MONTH, day)
-                set(Calendar.HOUR_OF_DAY, h)
-                set(Calendar.MINUTE, m)
-                set(Calendar.SECOND, s)
-                set(Calendar.MILLISECOND, 0)
-            }
-            return c.time
-        }
-
-        return RawPrayerTimes(
-            fajr = toDate(fajrHours),
-            sunrise = toDate(sunriseHours),
-            dhuhr = toDate(dhuhrHours),
-            asr = toDate(asrHours),
-            maghrib = toDate(maghribHours),
-            isha = toDate(ishaHours)
+        return PrayerTimes(
+            fajr = Date(decimalHoursToEpochMs(fajrDec)),
+            sunrise = Date(decimalHoursToEpochMs(sunriseDec)),
+            dhuhr = Date(decimalHoursToEpochMs(dhuhrDec)),
+            asr = Date(decimalHoursToEpochMs(asrDec)),
+            maghrib = Date(decimalHoursToEpochMs(maghribDec)),
+            isha = Date(decimalHoursToEpochMs(ishaDec))
         )
     }
 }

@@ -1,78 +1,59 @@
 package com.parkcircus.prayerapp.core
 
-import com.parkcircus.prayerapp.data.model.MoonPhaseInfo
-import java.util.Calendar
 import java.util.Date
-import java.util.TimeZone
 import kotlin.math.cos
-import kotlin.math.floor
+import kotlin.math.PI
+
+/**
+ * Data model for moon phase information.
+ */
+data class MoonPhaseInfo(
+    val phaseName: String,
+    val arabicName: String,
+    val illumination: Float,
+    val icon: String,
+    val ageDays: Double,
+    val isWhiteDay: Boolean
+) {
+    val ageInDays: Double get() = ageDays
+}
 
 object MoonPhaseCalculator {
 
-    private const val SYNODIC_MONTH = 29.53058867
+    private const val SYNODIC_MONTH = 29.530588853
+    // Reference new moon epoch: Jan 6, 2000 18:14 UTC
+    private const val REF_NEW_MOON_EPOCH = 947182440000L
 
-    fun calculate(date: Date): MoonPhaseInfo {
-        val cal = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply { time = date }
-        val year = cal.get(Calendar.YEAR)
-        val month = cal.get(Calendar.MONTH) + 1
-        val day = cal.get(Calendar.DAY_OF_MONTH)
-        val hour = cal.get(Calendar.HOUR_OF_DAY) + cal.get(Calendar.MINUTE) / 60.0
+    fun calculate(epochMs: Long): MoonPhaseInfo {
+        val daysSinceRef = (epochMs - REF_NEW_MOON_EPOCH) / 86400000.0
+        val cycleProgress = ((daysSinceRef % SYNODIC_MONTH) + SYNODIC_MONTH) % SYNODIC_MONTH
+        val phaseRatio = cycleProgress / SYNODIC_MONTH
+        val illumination = ((1.0 - cos(phaseRatio * 2.0 * PI)) / 2.0 * 100.0).toFloat()
 
-        var y = year
-        var m = month
-        if (m <= 2) {
-            y -= 1
-            m += 12
-        }
-        val a = floor(y / 100.0)
-        val b = 2 - a + floor(a / 4.0)
-        val jd = floor(365.25 * (y + 4716)) + floor(30.6001 * (m + 1)) + day + b - 1524.5 + (hour / 24.0)
-
-        // Known reference new moon: Jan 6, 2000 at 18:14 UTC
-        val daysSinceNew = jd - 2451549.5
-        val newMoons = daysSinceNew / SYNODIC_MONTH
-        val phaseFraction = newMoons - floor(newMoons)
-        val ageInDays = phaseFraction * SYNODIC_MONTH
-
-        val illumination = ((1.0 - cos(phaseFraction * 2.0 * Math.PI)) / 2.0) * 100.0
-        val isWaxing = phaseFraction < 0.5
-
-        // Approximate Hijri lunar day to determine White Days (13th, 14th, 15th)
-        val hijriDayApprox = (ageInDays.toInt() + 1).coerceIn(1, 30)
-        val isWhiteDay = hijriDayApprox in 13..15
-
-        val (phaseKey, phaseName, arabicName, icon) = when {
-            ageInDays < 1.84566 -> Quadruple("new_moon", "New Moon", "محاق", "🌑")
-            ageInDays < 5.53699 -> Quadruple("waxing_crescent", "Waxing Crescent", "هلال متزايد", "🌒")
-            ageInDays < 9.22831 -> Quadruple("first_quarter", "First Quarter", "تربيع أول", "🌓")
-            ageInDays < 12.91963 -> Quadruple("waxing_gibbous", "Waxing Gibbous", "أحدب متزايد", "🌔")
-            ageInDays < 16.61096 -> Quadruple("full_moon", "Full Moon", "بدر", "🌕")
-            ageInDays < 20.30228 -> Quadruple("waning_gibbous", "Waning Gibbous", "أحدب متناقص", "🌖")
-            ageInDays < 23.99361 -> Quadruple("third_quarter", "Third Quarter", "تربيع ثان", "🌗")
-            ageInDays < 27.68493 -> Quadruple("waning_crescent", "Waning Crescent", "هلال متناقص", "🌘")
-            else -> Quadruple("new_moon", "New Moon", "محاق", "🌑")
+        val (name, arabic, icon) = when {
+            cycleProgress < 1.84566 -> Triple("New Moon", "المحاق", "🌑")
+            cycleProgress < 5.53699 -> Triple("Waxing Crescent", "الهلال", "🌒")
+            cycleProgress < 9.22831 -> Triple("First Quarter", "التربيع الأول", "🌓")
+            cycleProgress < 12.9196 -> Triple("Waxing Gibbous", "الأحدب", "🌔")
+            cycleProgress < 16.6110 -> Triple("Full Moon", "البدر", "🌕")
+            cycleProgress < 20.3023 -> Triple("Waning Gibbous", "الأحدب", "🌖")
+            cycleProgress < 23.9936 -> Triple("Last Quarter", "التربيع الثاني", "🌗")
+            cycleProgress < 27.6849 -> Triple("Waning Crescent", "الهلال", "🌘")
+            else -> Triple("New Moon", "المحاق", "🌑")
         }
 
-        val islamicSignificance = when {
-            isWhiteDay -> "Ayyam al-Beed (White Days - Sunnah Fasting)"
-            phaseKey == "new_moon" -> "Hilal Sighting Window"
-            phaseKey == "full_moon" -> "Full Illuminance (14th Night)"
-            else -> null
-        }
+        // White days (Ayyam al-Beed: 13th, 14th, 15th of lunar month)
+        val isWhiteDay = cycleProgress in 12.5..16.5
 
         return MoonPhaseInfo(
-            phaseKey = phaseKey,
-            phaseName = phaseName,
-            arabicName = arabicName,
+            phaseName = name,
+            arabicName = arabic,
             illumination = illumination,
-            ageInDays = ageInDays,
-            phase = phaseFraction,
             icon = icon,
-            isWaxing = isWaxing,
-            isWhiteDay = isWhiteDay,
-            islamicSignificance = islamicSignificance
+            ageDays = cycleProgress,
+            isWhiteDay = isWhiteDay
         )
     }
 
-    private data class Quadruple<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
+    fun calculate(date: Date): MoonPhaseInfo = calculate(date.time)
 }

@@ -19,12 +19,6 @@ import java.util.*
 import kotlin.math.abs
 import kotlin.time.Duration.Companion.seconds
 
-data class PrayerAlertSetting(
-    val prayerKey: String,
-    val enabled: Boolean = true,
-    val soundUri: String? = null
-)
-
 class PrayerViewModel(application: Application) : AndroidViewModel(application) {
 
     private val prefs = application.getSharedPreferences("awkat_prefs", Context.MODE_PRIVATE)

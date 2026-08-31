@@ -3,13 +3,12 @@ package com.parkcircus.prayerapp.ui.components
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -20,241 +19,204 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.parkcircus.prayerapp.data.model.MoonPhaseInfo
 import java.util.Locale
+
+data class MoonPhaseData(
+    val phaseName: String,
+    val arabicName: String,
+    val illumination: Float,
+    val icon: String,
+    val ageDays: Double,
+    val isWhiteDay: Boolean
+)
+
+fun calculateMoonPhase(epochMs: Long): MoonPhaseData {
+    val daysSinceRef = (epochMs - 947182440000L) / 86400000.0
+    val synodicMonth = 29.530588853
+    val cycleProgress = ((daysSinceRef % synodicMonth) + synodicMonth) % synodicMonth
+    val phaseRatio = cycleProgress / synodicMonth
+    val illumination = ((1 - Math.cos(phaseRatio * 2 * Math.PI)) / 2 * 100).toFloat()
+
+    val (name, arabic, icon) = when {
+        cycleProgress < 1.84566 -> Triple("New Moon", "المحاق", "🌑")
+        cycleProgress < 5.53699 -> Triple("Waxing Crescent", "الهلال", "🌒")
+        cycleProgress < 9.22831 -> Triple("First Quarter", "التربيع الأول", "🌓")
+        cycleProgress < 12.9196 -> Triple("Waxing Gibbous", "الأحدب", "🌔")
+        cycleProgress < 16.6110 -> Triple("Full Moon", "البدر", "🌕")
+        cycleProgress < 20.3023 -> Triple("Waning Gibbous", "الأحدب", "🌖")
+        cycleProgress < 23.9936 -> Triple("Last Quarter", "التربيع الثاني", "🌗")
+        cycleProgress < 27.6849 -> Triple("Waning Crescent", "الهلال", "🌘")
+        else -> Triple("New Moon", "المحاق", "🌑")
+    }
+
+    val isWhiteDay = cycleProgress in 12.5..16.5
+
+    return MoonPhaseData(
+        phaseName = name,
+        arabicName = arabic,
+        illumination = illumination,
+        icon = icon,
+        ageDays = cycleProgress,
+        isWhiteDay = isWhiteDay
+    )
+}
 
 @Composable
 fun MoonPhaseCard(
-    moonPhase: MoonPhaseInfo,
-    hijriDate: String,
+    epochMs: Long,
+    hijriDateStr: String,
     modifier: Modifier = Modifier,
-    onCardClick: () -> Unit = {}
+    onCardClick: (() -> Unit)? = null
 ) {
-    val darkBg = Color(0xFF090F1D)
-    val goldAccent = Color(0xFFFBBF24)
-    val amberNeon = Color(0xFFFDE68A)
-    val emeraldAccent = Color(0xFF34D399)
+    val moonData = calculateMoonPhase(epochMs)
 
     Card(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = darkBg),
-        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF1E293B))
+        modifier = modifier
+            .fillMaxWidth()
+            .then(if (onCardClick != null) Modifier.clickable { onCardClick() } else Modifier),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF111C2D)),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF1D2C3D))
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(horizontal = 18.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Top Bar: MOON PHASE Chip + Hijri Date
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(
-                    modifier = Modifier
-                        .background(Color(0xFF1E293B).copy(alpha = 0.7f), RoundedCornerShape(6.dp))
-                        .border(0.5.dp, Color(0xFF334155), RoundedCornerShape(6.dp))
-                        .padding(horizontal = 8.dp, vertical = 3.dp)
-                ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = "MOON PHASE",
-                        color = goldAccent,
-                        fontSize = 9.5.sp,
-                        fontWeight = FontWeight.Black,
-                        fontFamily = FontFamily.Monospace
+                        text = "☾",
+                        color = Color(0xFFE5C16B),
+                        fontSize = 20.sp,
+                        modifier = Modifier.padding(end = 8.dp)
+                    )
+                    Text(
+                        text = "Moon Phase",
+                        color = Color.White,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold
                     )
                 }
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                Surface(
+                    color = Color(0xFFB7791F).copy(alpha = 0.18f),
+                    shape = RoundedCornerShape(10.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFFBBF24).copy(alpha = 0.45f))
                 ) {
                     Text(
-                        text = "🌙 $hijriDate",
-                        color = amberNeon,
-                        fontSize = 11.sp,
+                        text = "${String.format(Locale.US, "%.0f", moonData.illumination)}% Illumination",
+                        color = Color(0xFFFDE68A),
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
-                        fontFamily = FontFamily.Monospace
-                    )
-                    Text(
-                        text = "Lunar Cycle",
-                        color = Color(0xFF64748B),
-                        fontSize = 10.sp,
-                        fontFamily = FontFamily.Monospace
-                    )
-                    Icon(
-                        imageVector = Icons.Default.ChevronRight,
-                        contentDescription = null,
-                        tint = Color(0xFF64748B),
-                        modifier = Modifier.size(12.dp)
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
                     )
                 }
             }
 
-            // Phase Title & Arabic Subtitle
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = moonPhase.phaseName,
-                    color = Color.White,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Black
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = moonPhase.arabicName,
-                    color = goldAccent,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Medium
-                )
-            }
+            Text(
+                text = "Synodic astronomical lunar cycle",
+                color = Color(0xFF9AA9BA),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Medium
+            )
 
-            // Main Content: Moon Graphic on Left, Details & Illumination on Right
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp)
+                horizontalArrangement = Arrangement.spacedBy(18.dp)
             ) {
-                // 1. Lunar Visual Graphic
                 Box(
                     modifier = Modifier
-                        .size(64.dp)
-                        .clip(RoundedCornerShape(32.dp)),
+                        .size(96.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    RealisticMoonGraphic(
-                        illumination = moonPhase.illumination,
-                        isWaxing = moonPhase.isWaxing
-                    )
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        val center = Offset(size.width / 2f, size.height / 2f)
+                        val radius = size.minDimension / 2f
+                        val lit = moonData.illumination / 100f
+                        val shadowOffset = radius * (1.0f - lit) * 1.15f
+
+                        drawCircle(
+                            color = Color(0xFFF8D76A),
+                            radius = radius,
+                            center = center
+                        )
+
+                        drawCircle(
+                            color = Color(0xFF0E1727),
+                            radius = radius * 0.97f,
+                            center = Offset(center.x + shadowOffset, center.y)
+                        )
+                    }
                 }
 
-                // 2. Lunar Age & Significance
                 Column(
                     modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    val formattedAge = String.format(Locale.US, "%.1f", moonPhase.ageInDays)
                     Text(
-                        text = "Lunar Age: ${formattedAge}d / 29.5d",
-                        color = Color(0xFFCBD5E1),
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        fontFamily = FontFamily.Monospace
+                        text = moonData.phaseName,
+                        color = Color.White,
+                        fontSize = 28.sp,
+                        fontWeight = FontWeight.Bold,
+                        lineHeight = 30.sp
                     )
 
-                    if (moonPhase.isWhiteDay) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Star,
-                                contentDescription = null,
-                                tint = goldAccent,
-                                modifier = Modifier.size(12.dp)
-                            )
-                            Text(
-                                text = "White Day (Ayyam al-Beed)",
-                                color = goldAccent,
-                                fontSize = 10.5.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    } else if (moonPhase.islamicSignificance != null) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         Text(
-                            text = moonPhase.islamicSignificance,
-                            color = emeraldAccent,
-                            fontSize = 10.sp,
+                            text = "◐",
+                            color = Color(0xFFB8C4D8),
+                            fontSize = 16.sp
+                        )
+                        Text(
+                            text = "Lunar Age: ",
+                            color = Color(0xFF9AA9BA),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            fontFamily = FontFamily.Monospace
+                        )
+                        Text(
+                            text = "${String.format(Locale.US, "%.1f", moonData.ageDays)} days",
+                            color = Color.White,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
                             fontFamily = FontFamily.Monospace
                         )
                     }
-                }
 
-                // 3. Illumination Percentage Badge (Fixed Width, No Line Breaking)
-                Box(
-                    modifier = Modifier
-                        .background(Color(0xFF0F172A), RoundedCornerShape(8.dp))
-                        .border(1.dp, Color(0xFF1E293B), RoundedCornerShape(8.dp))
-                        .padding(horizontal = 10.dp, vertical = 6.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         Text(
-                            text = "${moonPhase.illumination.toInt()}%",
-                            color = goldAccent,
-                            fontSize = 17.sp,
-                            fontWeight = FontWeight.Black,
+                            text = "☾",
+                            color = Color(0xFFB8C4D8),
+                            fontSize = 15.sp
+                        )
+                        Text(
+                            text = "Hijri Day: ",
+                            color = Color(0xFF9AA9BA),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
                             fontFamily = FontFamily.Monospace
                         )
                         Text(
-                            text = "Illuminated",
-                            color = Color(0xFF94A3B8),
-                            fontSize = 8.5.sp,
-                            fontFamily = FontFamily.Monospace
+                            text = hijriDateStr,
+                            color = Color(0xFFF6C76E),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold
                         )
                     }
-                }
-            }
-
-            // Synodic Cycle Progress Track Bar
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                val progress = (moonPhase.ageInDays / 29.53).toFloat().coerceIn(0f, 1f)
-                LinearProgressIndicator(
-                    progress = { progress },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(4.dp)
-                        .clip(RoundedCornerShape(2.dp)),
-                    color = goldAccent,
-                    trackColor = Color(0xFF1E293B)
-                )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text("🌑 New Moon (0d)", color = Color(0xFF64748B), fontSize = 8.5.sp, fontFamily = FontFamily.Monospace)
-                    Text("🌕 Full Moon (~14.8d)", color = amberNeon, fontSize = 8.5.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
-                    Text("🌘 29.5d", color = Color(0xFF64748B), fontSize = 8.5.sp, fontFamily = FontFamily.Monospace)
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun RealisticMoonGraphic(
-    illumination: Double,
-    isWaxing: Boolean,
-    modifier: Modifier = Modifier
-) {
-    Canvas(modifier = modifier.fillMaxSize()) {
-        val radius = size.minDimension / 2f
-        val center = Offset(size.width / 2f, size.height / 2f)
-
-        // Dark sky disc
-        drawCircle(
-            color = Color(0xFF0F172A),
-            radius = radius,
-            center = center
-        )
-
-        // Illuminated golden fraction
-        val illumFrac = (illumination / 100.0).toFloat().coerceIn(0.15f, 1f)
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(Color(0xFFFEF3C7), Color(0xFFFBBF24), Color(0xFFD97706)),
-                center = center,
-                radius = radius
-            ),
-            radius = radius * illumFrac,
-            center = center
-        )
     }
 }
