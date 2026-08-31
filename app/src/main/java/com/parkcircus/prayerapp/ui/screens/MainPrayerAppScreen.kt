@@ -1,8 +1,13 @@
 package com.parkcircus.prayerapp.ui.screens
 
+import android.app.Activity
+import android.app.LocaleManager
 import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
+import android.os.LocaleList
+import android.content.Context
+import android.content.res.Configuration
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -39,6 +44,26 @@ import com.parkcircus.prayerapp.ui.dialogs.*
 import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.Date
+
+private fun applySelectedLanguage(context: Context, tag: String) {
+    context.getSharedPreferences("awkat_alsalah_prefs", Context.MODE_PRIVATE)
+        .edit()
+        .putString("selected_language_tag", tag)
+        .apply()
+
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        context.getSystemService(LocaleManager::class.java)?.applicationLocales =
+            LocaleList.forLanguageTags(tag)
+    } else if (tag.isNotBlank()) {
+        val locale = Locale.forLanguageTag(tag)
+        Locale.setDefault(locale)
+        val configuration = Configuration(context.resources.configuration)
+        configuration.setLocale(locale)
+        @Suppress("DEPRECATION")
+        context.resources.updateConfiguration(configuration, context.resources.displayMetrics)
+    }
+    (context as? Activity)?.recreate()
+}
 
 private data class BottomNavItem(
     val key: String,
@@ -79,6 +104,41 @@ private fun formatCountdownDuration(totalMinutes: Long): String {
     val hours = totalMinutes / 60L
     val minutes = totalMinutes % 60L
     return if (hours > 0L) "${hours}h ${minutes}m" else "${minutes}m"
+}
+
+@Composable
+private fun RowScope.ToolbarActionButton(
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    tint: Color,
+    onClick: () -> Unit
+) {
+    Surface(
+        modifier = Modifier
+            .weight(1f)
+            .height(42.dp)
+            .clickable(onClick = onClick),
+        color = tint.copy(alpha = 0.12f),
+        shape = RoundedCornerShape(9.dp),
+        border = BorderStroke(1.dp, tint.copy(alpha = 0.55f))
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 3.dp, vertical = 4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(16.dp))
+            Text(
+                text = label,
+                color = Color(0xFFDCEBFA),
+                fontSize = 8.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 2,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                lineHeight = 9.sp
+            )
+        }
+    }
 }
 
 private fun getPrayerTimelineItems(prayers: List<com.parkcircus.prayerapp.data.model.PrayerScheduleItem>): List<com.parkcircus.prayerapp.data.model.PrayerScheduleItem> =
@@ -132,6 +192,8 @@ private fun normalizedQiblaAngleDelta(bearing: Double): Double {
 private fun HomeCompassDial(
     bearing: Double,
     isAligned: Boolean,
+    distanceKm: Double,
+    useMiles: Boolean,
     modifier: Modifier = Modifier
 ) {
     val ringColor = if (isAligned) Color(0xFF79F7D5) else Color(0xFF2C3F5A)
@@ -172,6 +234,18 @@ private fun HomeCompassDial(
                 center = center,
                 style = Stroke(width = 2.dp.toPx())
             )
+            drawCircle(
+                color = Color(0xFF1A3550),
+                radius = radius - 10.dp.toPx(),
+                center = center,
+                style = Stroke(width = 1.dp.toPx())
+            )
+            drawCircle(
+                color = Color(0xFF168B7A).copy(alpha = 0.35f),
+                radius = radius - 25.dp.toPx(),
+                center = center,
+                style = Stroke(width = 1.dp.toPx())
+            )
 
             for (i in 0..35) {
                 val angle = Math.toRadians(i * 10.0).toFloat()
@@ -186,13 +260,47 @@ private fun HomeCompassDial(
                     y = outer * kotlin.math.sin(angle)
                 )
                 drawLine(
-                    color = if (isAligned) Color(0xFFDFFFEF) else Color(0xFFB3C4D3),
+                    color = when {
+                        i % 9 == 0 -> Color(0xFF4DD4FF)
+                        isAligned -> Color(0xFFDFFFEF)
+                        else -> Color(0xFFB3C4D3)
+                    },
                     start = start,
                     end = end,
                     strokeWidth = if (i % 2 == 0) 1.8.dp.toPx() else 0.9.dp.toPx(),
                     cap = StrokeCap.Round
                 )
             }
+
+            val roseRadius = radius - 38.dp.toPx()
+            val diagonalRadius = radius - 70.dp.toPx()
+            val rosePoints = listOf(
+                Pair(0f, -roseRadius),
+                Pair(roseRadius, 0f),
+                Pair(0f, roseRadius),
+                Pair(-roseRadius, 0f)
+            )
+            rosePoints.forEachIndexed { index, point ->
+                val opposite = rosePoints[(index + 1) % rosePoints.size]
+                drawLine(
+                    color = Color(0xFF29415B).copy(alpha = 0.9f),
+                    start = center + Offset(point.first, point.second),
+                    end = center + Offset(opposite.first, opposite.second),
+                    strokeWidth = 1.dp.toPx()
+                )
+            }
+            drawLine(
+                color = Color(0xFF223852),
+                start = center + Offset(-diagonalRadius, -diagonalRadius),
+                end = center + Offset(diagonalRadius, diagonalRadius),
+                strokeWidth = 1.dp.toPx()
+            )
+            drawLine(
+                color = Color(0xFF223852),
+                start = center + Offset(diagonalRadius, -diagonalRadius),
+                end = center + Offset(-diagonalRadius, diagonalRadius),
+                strokeWidth = 1.dp.toPx()
+            )
         }
 
         val cardinalStyle = listOf(
@@ -219,9 +327,14 @@ private fun HomeCompassDial(
             contentAlignment = Alignment.Center
         ) {
             Text(
-                text = String.format(Locale.US, "%.0f°", normalizedQiblaAngleDelta(bearing)),
+                text = String.format(
+                    Locale.US,
+                    "%,.0f %s",
+                    if (useMiles) distanceKm * 0.621371 else distanceKm,
+                    if (useMiles) "MI" else "KM"
+                ),
                 color = glowColor,
-                fontSize = 20.sp,
+                fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
                 fontFamily = FontFamily.Monospace
             )
@@ -365,7 +478,16 @@ fun MainPrayerAppScreen(
     var showAboutDialog by remember { mutableStateOf(false) }
     var showMapScreen by remember { mutableStateOf(false) }
     var showTravelScreen by remember { mutableStateOf(false) }
+    var showLanguageDialog by remember { mutableStateOf(false) }
     var use24Hour by remember { mutableStateOf(true) }
+    var useMiles by remember { mutableStateOf(false) }
+    var selectedLanguageTag by remember {
+        mutableStateOf(
+            context.getSharedPreferences("awkat_alsalah_prefs", Context.MODE_PRIVATE)
+                .getString("selected_language_tag", "")
+                .orEmpty()
+        )
+    }
 
     val (gregorianDate, hijriDate) = remember(currentTime) {
         viewModel.getDualCalendarDates(currentTime)
@@ -471,8 +593,7 @@ fun MainPrayerAppScreen(
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -500,75 +621,39 @@ fun MainPrayerAppScreen(
                                 fontFamily = FontFamily.Monospace
                             )
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                            IconButton(
-                                onClick = { showTabulationDialog = true },
-                                modifier = Modifier
-                                    .size(30.dp)
-                                    .background(Color(0xFF4A2700), CircleShape)
-                                    .border(1.dp, Color(0xFFFBBF24), CircleShape)
-                            ) {
-                                Icon(Icons.Default.DateRange, contentDescription = "Range", tint = Color(0xFFFFD166), modifier = Modifier.size(17.dp))
-                            }
-                            IconButton(
-                                onClick = { showAlertsDialog = true },
-                                modifier = Modifier
-                                    .size(30.dp)
-                                    .background(Color(0xFF073B66), CircleShape)
-                                    .border(1.dp, Color(0xFF38BDF8), CircleShape)
-                            ) {
-                                Icon(Icons.Default.NotificationsActive, contentDescription = "Alerts", tint = Color(0xFF7DD3FC), modifier = Modifier.size(17.dp))
-                            }
-                            IconButton(
-                                onClick = { showCalculationDialog = true },
-                                modifier = Modifier
-                                    .size(30.dp)
-                                    .background(Color(0xFF064E3B), CircleShape)
-                                    .border(1.dp, Color(0xFF34D399), CircleShape)
-                            ) {
-                                Icon(Icons.Default.Tune, contentDescription = "Params", tint = Color(0xFF6EE7B7), modifier = Modifier.size(17.dp))
-                            }
-                            IconButton(
-                                onClick = {
-                                    showTravelScreen = true
-                                    selectedNav = "Travel"
-                                },
-                                modifier = Modifier
-                                    .size(30.dp)
-                                    .background(Color(0xFF075985), CircleShape)
-                                    .border(1.dp, Color(0xFF22D3EE), CircleShape)
-                            ) {
-                                Icon(Icons.Default.Flight, contentDescription = "Travel", tint = Color(0xFF67E8F9), modifier = Modifier.size(17.dp))
-                            }
-                        }
                     }
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                            .padding(top = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(
-                                modifier = Modifier
-                                    .size(10.dp)
-                                    .background(Color(0xFF34D399), CircleShape)
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                text = "NTP Live Sync",
-                                color = Color(0xFFB8C7D6),
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
-                        Text(
-                            text = SimpleDateFormat("HH:mm:ss", Locale.US).format(Date(currentTime)),
-                            color = Color.White,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            fontFamily = FontFamily.Monospace
+                        ToolbarActionButton(
+                            label = "Audio /\nDND",
+                            icon = Icons.Default.NotificationsActive,
+                            tint = Color(0xFFFFC857),
+                            onClick = { showAlertsDialog = true }
+                        )
+                        ToolbarActionButton(
+                            label = "Travel\nIntelligence",
+                            icon = Icons.Default.Flight,
+                            tint = Color(0xFF67E8F9),
+                            onClick = {
+                                showTravelScreen = true
+                                selectedNav = "Travel"
+                            }
+                        )
+                        ToolbarActionButton(
+                            label = "Widgets",
+                            icon = Icons.Default.Widgets,
+                            tint = Color(0xFF7DD3FC),
+                            onClick = { showTabulationDialog = true }
+                        )
+                        ToolbarActionButton(
+                            label = "Language",
+                            icon = Icons.Default.Language,
+                            tint = Color(0xFFE9D5FF),
+                            onClick = { showLanguageDialog = true }
                         )
                     }
                 }
@@ -1197,15 +1282,39 @@ fun MainPrayerAppScreen(
                                     lineHeight = 21.sp
                                 )
                             }
-                            Row(verticalAlignment = Alignment.Bottom) {
-                                Text(
-                                    text = "KM",
-                                    color = Color.White,
-                                    fontSize = 9.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(bottom = 3.dp)
-                                )
-                                Spacer(Modifier.width(8.dp))
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Surface(
+                                    modifier = Modifier.clickable { useMiles = !useMiles },
+                                    color = Color(0xFF10253A),
+                                    shape = RoundedCornerShape(7.dp),
+                                    border = BorderStroke(1.dp, Color(0xFF2C4A66))
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                    ) {
+                                        Text(
+                                            text = "KM",
+                                            color = if (!useMiles) Color(0xFF67E8F9) else Color(0xFF71869F),
+                                            fontSize = 8.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                        Text(
+                                            text = "|",
+                                            color = Color(0xFF4A6078),
+                                            fontSize = 8.sp
+                                        )
+                                        Text(
+                                            text = "MI",
+                                            color = if (useMiles) Color(0xFF67E8F9) else Color(0xFF71869F),
+                                            fontSize = 8.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
                                 Text(
                                     text = String.format(Locale.US, "%.1f°", qiblaInfo.bearing),
                                     color = Color(0xFF2DD4BF),
@@ -1267,6 +1376,8 @@ fun MainPrayerAppScreen(
                             HomeCompassDial(
                                 bearing = qiblaInfo.bearing,
                                 isAligned = qiblaAligned,
+                                distanceKm = qiblaInfo.distanceKm,
+                                useMiles = useMiles,
                                 modifier = Modifier.size(214.dp)
                             )
                         }
@@ -1318,6 +1429,17 @@ fun MainPrayerAppScreen(
                 showCalculationDialog = false
             },
             onDismiss = { showCalculationDialog = false }
+        )
+    }
+
+    if (showLanguageDialog) {
+        LanguagePickerDialog(
+            selectedTag = selectedLanguageTag,
+            onLanguageSelected = { tag ->
+                selectedLanguageTag = tag
+                applySelectedLanguage(context, tag)
+            },
+            onDismiss = { showLanguageDialog = false }
         )
     }
 
