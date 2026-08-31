@@ -1,6 +1,11 @@
 package com.parkcircus.prayerapp
 
 import android.os.Bundle
+import android.os.Build
+import android.app.LocaleManager
+import android.content.Context
+import android.content.res.Configuration
+import android.os.LocaleList
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
@@ -11,6 +16,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import com.parkcircus.prayerapp.ui.screens.MainPrayerAppScreen
+import java.util.Locale
 
 /**
  * Lean, modern MainActivity entry point.
@@ -22,6 +28,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        applySavedLocale()
         setContent {
             MaterialTheme(
                 colorScheme = darkColorScheme(
@@ -37,6 +44,25 @@ class MainActivity : ComponentActivity() {
                     MainPrayerAppScreen(viewModel = viewModel)
                 }
             }
+        }
+    }
+
+    private fun applySavedLocale() {
+        val tag = getSharedPreferences("awkat_alsalah_prefs", Context.MODE_PRIVATE)
+            .getString("selected_language_tag", "")
+            .orEmpty()
+        if (tag.isBlank()) return
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            getSystemService(LocaleManager::class.java)?.applicationLocales =
+                LocaleList.forLanguageTags(tag)
+        } else {
+            val locale = Locale.forLanguageTag(tag)
+            Locale.setDefault(locale)
+            val configuration = Configuration(resources.configuration)
+            configuration.setLocale(locale)
+            @Suppress("DEPRECATION")
+            resources.updateConfiguration(configuration, resources.displayMetrics)
         }
     }
 }
