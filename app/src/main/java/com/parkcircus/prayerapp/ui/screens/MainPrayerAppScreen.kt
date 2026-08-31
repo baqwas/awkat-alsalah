@@ -192,8 +192,6 @@ private fun normalizedQiblaAngleDelta(bearing: Double): Double {
 private fun HomeCompassDial(
     bearing: Double,
     isAligned: Boolean,
-    distanceKm: Double,
-    useMiles: Boolean,
     modifier: Modifier = Modifier
 ) {
     val ringColor = if (isAligned) Color(0xFF79F7D5) else Color(0xFF2C3F5A)
@@ -247,10 +245,19 @@ private fun HomeCompassDial(
                 style = Stroke(width = 1.dp.toPx())
             )
 
-            for (i in 0..35) {
-                val angle = Math.toRadians(i * 10.0).toFloat()
+            for (i in 0 until 72) {
+                val angleDegrees = i * 5
+                val angle = Math.toRadians(angleDegrees.toDouble()).toFloat()
                 val outer = radius
-                val inner = if (i % 2 == 0) radius - 12.dp.toPx() else radius - 7.dp.toPx()
+                val isCardinal = angleDegrees % 90 == 0
+                val isFortyFive = angleDegrees % 45 == 0
+                val isThirty = angleDegrees % 30 == 0
+                val inner = when {
+                    isCardinal -> radius - 17.dp.toPx()
+                    isFortyFive -> radius - 14.dp.toPx()
+                    isThirty -> radius - 11.dp.toPx()
+                    else -> radius - 7.dp.toPx()
+                }
                 val start = center + Offset(
                     x = inner * kotlin.math.cos(angle),
                     y = inner * kotlin.math.sin(angle)
@@ -261,46 +268,71 @@ private fun HomeCompassDial(
                 )
                 drawLine(
                     color = when {
-                        i % 9 == 0 -> Color(0xFF4DD4FF)
+                        isCardinal -> Color(0xFF4DD4FF)
+                        isFortyFive -> Color(0xFFE0B75C)
+                        isThirty -> Color(0xFF67C9C2)
                         isAligned -> Color(0xFFDFFFEF)
                         else -> Color(0xFFB3C4D3)
                     },
                     start = start,
                     end = end,
-                    strokeWidth = if (i % 2 == 0) 1.8.dp.toPx() else 0.9.dp.toPx(),
+                    strokeWidth = when {
+                        isCardinal -> 2.4.dp.toPx()
+                        isFortyFive -> 2.dp.toPx()
+                        isThirty -> 1.6.dp.toPx()
+                        else -> 0.8.dp.toPx()
+                    },
                     cap = StrokeCap.Round
                 )
             }
 
-            val roseRadius = radius - 38.dp.toPx()
-            val diagonalRadius = radius - 70.dp.toPx()
-            val rosePoints = listOf(
-                Pair(0f, -roseRadius),
-                Pair(roseRadius, 0f),
-                Pair(0f, roseRadius),
-                Pair(-roseRadius, 0f)
-            )
-            rosePoints.forEachIndexed { index, point ->
-                val opposite = rosePoints[(index + 1) % rosePoints.size]
-                drawLine(
-                    color = Color(0xFF29415B).copy(alpha = 0.9f),
-                    start = center + Offset(point.first, point.second),
-                    end = center + Offset(opposite.first, opposite.second),
-                    strokeWidth = 1.dp.toPx()
+            val roseRadius = radius - 42.dp.toPx()
+            val petalBase = 24.dp.toPx()
+            for (i in 0 until 8) {
+                val angle = Math.toRadians((-90.0 + i * 45.0)).toFloat()
+                val leftAngle = angle - Math.toRadians(13.0).toFloat()
+                val rightAngle = angle + Math.toRadians(13.0).toFloat()
+                val path = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(center.x, center.y)
+                    lineTo(
+                        center.x + roseRadius * kotlin.math.cos(angle),
+                        center.y + roseRadius * kotlin.math.sin(angle)
+                    )
+                    lineTo(
+                        center.x + petalBase * kotlin.math.cos(rightAngle),
+                        center.y + petalBase * kotlin.math.sin(rightAngle)
+                    )
+                    close()
+                }
+                drawPath(
+                    path = path,
+                    color = if (i % 2 == 0) Color(0xFF123B5D) else Color(0xFF0B273F)
+                )
+                drawPath(
+                    path = path,
+                    color = if (i % 2 == 0) Color(0xFF4BA9B2) else Color(0xFF294D70),
+                    style = Stroke(width = 1.dp.toPx())
                 )
             }
-            drawLine(
-                color = Color(0xFF223852),
-                start = center + Offset(-diagonalRadius, -diagonalRadius),
-                end = center + Offset(diagonalRadius, diagonalRadius),
-                strokeWidth = 1.dp.toPx()
+            drawCircle(
+                color = Color(0xFF35B7A5).copy(alpha = 0.35f),
+                radius = roseRadius * 0.58f,
+                center = center,
+                style = Stroke(width = 1.dp.toPx())
             )
-            drawLine(
-                color = Color(0xFF223852),
-                start = center + Offset(diagonalRadius, -diagonalRadius),
-                end = center + Offset(-diagonalRadius, diagonalRadius),
-                strokeWidth = 1.dp.toPx()
-            )
+            for (i in 0 until 16) {
+                val angle = Math.toRadians(i * 22.5).toFloat()
+                val diamondRadius = radius - 31.dp.toPx()
+                val diamondCenter = center + Offset(
+                    diamondRadius * kotlin.math.cos(angle),
+                    diamondRadius * kotlin.math.sin(angle)
+                )
+                drawCircle(
+                    color = if (i % 2 == 0) Color(0xFFE0B75C) else Color(0xFF3E8C9C),
+                    radius = if (i % 2 == 0) 2.2.dp.toPx() else 1.4.dp.toPx(),
+                    center = diamondCenter
+                )
+            }
         }
 
         val cardinalStyle = listOf(
@@ -325,20 +357,7 @@ private fun HomeCompassDial(
                 .background(Color(0xFF091A2D), CircleShape)
                 .border(1.8.dp, glowColor.copy(alpha = if (isAligned) 1f else 0.7f), CircleShape),
             contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = String.format(
-                    Locale.US,
-                    "%,.0f %s",
-                    if (useMiles) distanceKm * 0.621371 else distanceKm,
-                    if (useMiles) "MI" else "KM"
-                ),
-                color = glowColor,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
-                fontFamily = FontFamily.Monospace
-            )
-        }
+        ) {}
 
         Canvas(
             modifier = Modifier
@@ -1340,20 +1359,38 @@ fun MainPrayerAppScreen(
                         ) {
                             Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
                                 Row(
+                                    modifier = Modifier.fillMaxWidth(),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(10.dp)
-                                            .background(if (qiblaAligned) Color(0xFF6EE7B7) else Color(0xFF2DD4BF), CircleShape)
-                                    )
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(10.dp)
+                                                .background(if (qiblaAligned) Color(0xFF6EE7B7) else Color(0xFF2DD4BF), CircleShape)
+                                        )
+                                        Text(
+                                            text = if (qiblaAligned) "LOCKED ON KAABA" else "ALIGN ${String.format(Locale.US, "%.1f°", qiblaDelta)} TO TARGET",
+                                            color = if (qiblaAligned) Color(0xFFB7F9D5) else Color.White,
+                                            fontSize = 9.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            letterSpacing = 0.5.sp
+                                        )
+                                    }
                                     Text(
-                                        text = if (qiblaAligned) "LOCKED ON KAABA" else "ALIGN ${String.format(Locale.US, "%.1f°", qiblaDelta)} TO TARGET",
-                                        color = if (qiblaAligned) Color(0xFFB7F9D5) else Color.White,
-                                        fontSize = 9.sp,
+                                        text = String.format(
+                                            Locale.US,
+                                            "%,.0f %s",
+                                            if (useMiles) qiblaInfo.distanceKm * 0.621371 else qiblaInfo.distanceKm,
+                                            if (useMiles) "MI" else "KM"
+                                        ),
+                                        color = Color(0xFF67E8F9),
+                                        fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold,
-                                        letterSpacing = 0.5.sp
+                                        fontFamily = FontFamily.Monospace
                                     )
                                 }
                                 Spacer(Modifier.height(6.dp))
@@ -1376,8 +1413,6 @@ fun MainPrayerAppScreen(
                             HomeCompassDial(
                                 bearing = qiblaInfo.bearing,
                                 isAligned = qiblaAligned,
-                                distanceKm = qiblaInfo.distanceKm,
-                                useMiles = useMiles,
                                 modifier = Modifier.size(214.dp)
                             )
                         }
