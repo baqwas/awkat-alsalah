@@ -21,6 +21,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.util.Locale
 import com.parkcircus.prayerapp.ui.theme.AwkatVisualTokens
+import com.parkcircus.prayerapp.R
+import androidx.compose.ui.res.stringResource
 
 data class MoonPhaseData(
     val phaseName: String,
@@ -98,7 +100,7 @@ fun MoonPhaseCard(
                         modifier = Modifier.padding(end = 8.dp)
                     )
                     Text(
-                        text = "Moon Phase",
+                        text = stringResource(R.string.label_moon_phase),
                         color = Color.White,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold
@@ -120,7 +122,7 @@ fun MoonPhaseCard(
             }
 
             Text(
-                text = "Synodic astronomical lunar cycle",
+                text = stringResource(R.string.label_lunar_cycle),
                 color = Color(0xFF9AA9BA),
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Medium
@@ -202,7 +204,7 @@ fun MoonPhaseCard(
                             fontSize = 16.sp
                         )
                         Text(
-                            text = "Lunar Age: ",
+                            text = stringResource(R.string.label_lunar_age, moonData.ageDays.toInt()),
                             color = Color(0xFF9AA9BA),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Medium,
@@ -227,7 +229,7 @@ fun MoonPhaseCard(
                             fontSize = 15.sp
                         )
                         Text(
-                            text = "Hijri Day: ",
+                            text = stringResource(R.string.label_hijri_day, hijriDateStr),
                             color = Color(0xFF9AA9BA),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Medium,

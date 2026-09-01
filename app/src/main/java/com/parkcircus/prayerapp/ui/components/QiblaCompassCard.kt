@@ -14,6 +14,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.util.Locale
 import com.parkcircus.prayerapp.ui.theme.AwkatVisualTokens
+import com.parkcircus.prayerapp.R
+import androidx.compose.ui.res.stringResource
 
 @Composable
 fun QiblaCompassCard(
@@ -53,7 +55,7 @@ fun QiblaCompassCard(
                 Spacer(Modifier.width(12.dp))
                 Column {
                     Text(
-                        text = "Qibla Direction (Kaaba)",
+                        text = stringResource(R.string.label_qibla_direction),
                         fontWeight = FontWeight.Bold,
                         fontSize = 13.sp,
                         color = Color.White

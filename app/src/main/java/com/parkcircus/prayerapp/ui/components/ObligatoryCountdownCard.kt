@@ -17,6 +17,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.res.stringResource
+import com.parkcircus.prayerapp.R
 import com.parkcircus.prayerapp.data.model.PrayerScheduleItem
 import java.text.SimpleDateFormat
 import java.util.*
@@ -82,7 +84,7 @@ fun ObligatoryCountdownCard(
                 ) {
                     Column {
                         Text(
-                            text = "NEXT PRAYER",
+                            text = stringResource(R.string.label_next_prayer),
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color(0xFF34D399),
@@ -101,7 +103,7 @@ fun ObligatoryCountdownCard(
                         val prayerTimeFormatted = SimpleDateFormat("hh:mm a", Locale.US).format(Date(nextPrayer.timeMs))
                         Column(horizontalAlignment = Alignment.End) {
                             Text(
-                                text = "ADHAN AT",
+                                text = stringResource(R.string.label_adhan_at),
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = Color.Gray

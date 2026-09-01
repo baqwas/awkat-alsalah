@@ -31,4 +31,5 @@
     <string name="label_upcoming_event">വരാനിരിക്കുന്ന ഇവന്റ്</string>
     <string name="nav_hub">ഹബ്</string><string name="nav_travel">യാത്ര</string><string name="nav_alerts">അറിയിപ്പുകൾ</string><string name="nav_map">ഭൂപടം</string><string name="nav_range">പരിധി</string><string name="nav_params">പാരാമീറ്ററുകൾ</string><string name="nav_about">വിവരം</string><string name="nav_jni">JNI</string>
     <string name="toolbar_audio_dnd">ഓഡിയോ / DND</string><string name="toolbar_travel_intelligence">യാത്രാ വിവരങ്ങൾ</string><string name="toolbar_widgets">വിജറ്റുകൾ</string>
+    <string name="label_next_prayer">അടുത്ത നമസ്കാരം</string><string name="label_adhan_at">അദാൻ സമയം</string><string name="label_completed">പൂർത്തിയായി</string><string name="label_moon_phase">ചന്ദ്രന്റെ ഘട്ടം</string><string name="label_lunar_cycle">ജ്യോതിശാസ്ത്ര ചന്ദ്രചക്രം</string><string name="label_lunar_age">ചന്ദ്രന്റെ പ്രായം: %1$s</string><string name="label_hijri_day">ഹിജ്റ ദിവസം: %1$s</string><string name="label_qibla_direction">ഖിബ്ല ദിശ (കഅ്ബ)</string><string name="label_network_aligned">നെറ്റ്‌വർക്ക് ക്രമീകരിച്ച ഘടികാരം</string><string name="label_close">അടയ്ക്കുക</string>
 </resources>

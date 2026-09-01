@@ -19,6 +19,8 @@ import com.parkcircus.prayerapp.data.model.PrayerScheduleItem
 import java.text.SimpleDateFormat
 import java.util.*
 import com.parkcircus.prayerapp.ui.theme.AwkatTooltip
+import com.parkcircus.prayerapp.R
+import androidx.compose.ui.res.stringResource
 
 @Composable
 fun PrayerRowItem(
@@ -67,7 +69,7 @@ fun PrayerRowItem(
                                 shape = RoundedCornerShape(4.dp)
                             ) {
                                 Text(
-                                    text = "NEXT",
+                                    text = stringResource(R.string.label_next_up),
                                     fontSize = 9.sp,
                                     fontWeight = FontWeight.Black,
                                     color = Color.White,
@@ -78,7 +80,7 @@ fun PrayerRowItem(
                     }
                     if (prayer.isPassed) {
                         Text(
-                            text = "Completed",
+                            text = stringResource(R.string.label_completed),
                             fontSize = 10.sp,
                             color = Color.Gray
                         )

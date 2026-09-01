@@ -31,4 +31,5 @@
     <string name="label_upcoming_event">আসন্ন ইভেন্ট</string>
     <string name="nav_hub">হাব</string><string name="nav_travel">ভ্রমণ</string><string name="nav_alerts">সতর্কতা</string><string name="nav_map">মানচিত্র</string><string name="nav_range">পরিসর</string><string name="nav_params">প্যারামিটার</string><string name="nav_about">সম্পর্কে</string><string name="nav_jni">JNI</string>
     <string name="toolbar_audio_dnd">অডিও / DND</string><string name="toolbar_travel_intelligence">ভ্রমণ তথ্য</string><string name="toolbar_widgets">উইজেট</string>
+    <string name="label_next_prayer">পরবর্তী নামাজ</string><string name="label_adhan_at">আজান: </string><string name="label_completed">সম্পন্ন</string><string name="label_moon_phase">চাঁদের দশা</string><string name="label_lunar_cycle">জ্যোতির্বৈজ্ঞানিক চন্দ্রচক্র</string><string name="label_lunar_age">চাঁদের বয়স: %1$s</string><string name="label_hijri_day">হিজরি দিন: %1$s</string><string name="label_qibla_direction">কিবলার দিক (কাবা)</string><string name="label_network_aligned">নেটওয়ার্ক সামঞ্জস্যপূর্ণ ঘড়ি</string><string name="label_close">বন্ধ করুন</string>
 </resources>

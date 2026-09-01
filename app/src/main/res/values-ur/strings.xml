@@ -31,4 +31,5 @@
     <string name="label_upcoming_event">آنے والا ایونٹ</string>
     <string name="nav_hub">مرکز</string><string name="nav_travel">سفر</string><string name="nav_alerts">تنبیہات</string><string name="nav_map">نقشہ</string><string name="nav_range">مدت</string><string name="nav_params">پیرامیٹرز</string><string name="nav_about">تعارف</string><string name="nav_jni">JNI</string>
     <string name="toolbar_audio_dnd">آڈیو / DND</string><string name="toolbar_travel_intelligence">سفری معلومات</string><string name="toolbar_widgets">وِجٹس</string>
+    <string name="label_next_prayer">اگلی نماز</string><string name="label_adhan_at">اذان کا وقت</string><string name="label_completed">مکمل</string><string name="label_moon_phase">چاند کا مرحلہ</string><string name="label_lunar_cycle">فلکیاتی قمری چکر</string><string name="label_lunar_age">چاند کی عمر: %1$s</string><string name="label_hijri_day">ہجری دن: %1$s</string><string name="label_qibla_direction">قبلہ کی سمت (کعبہ)</string><string name="label_network_aligned">نیٹ ورک سے ہم آہنگ گھڑی</string><string name="label_close">بند کریں</string>
 </resources>

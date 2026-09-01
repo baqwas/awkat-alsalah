@@ -31,4 +31,5 @@
     <string name="label_upcoming_event">Yaklaşan etkinlik</string>
     <string name="nav_hub">Ana sayfa</string><string name="nav_travel">Seyahat</string><string name="nav_alerts">Bildirimler</string><string name="nav_map">Harita</string><string name="nav_range">Aralık</string><string name="nav_params">Parametreler</string><string name="nav_about">Hakkında</string><string name="nav_jni">JNI</string>
     <string name="toolbar_audio_dnd">Ses / DND</string><string name="toolbar_travel_intelligence">Seyahat bilgisi</string><string name="toolbar_widgets">Widget’lar</string>
+    <string name="label_next_prayer">Sonraki namaz</string><string name="label_adhan_at">Ezan saati</string><string name="label_completed">Tamamlandı</string><string name="label_moon_phase">Ayın evresi</string><string name="label_lunar_cycle">Astronomik ay döngüsü</string><string name="label_lunar_age">Ay yaşı: %1$s</string><string name="label_hijri_day">Hicri gün: %1$s</string><string name="label_qibla_direction">Kıble yönü (Kâbe)</string><string name="label_network_aligned">Ağ ile uyumlu saat</string><string name="label_close">Kapat</string>
 </resources>

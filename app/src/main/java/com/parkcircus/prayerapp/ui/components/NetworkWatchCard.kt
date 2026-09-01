@@ -11,6 +11,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.res.stringResource
+import com.parkcircus.prayerapp.R
 
 @Composable
 fun NetworkWatchCard(gregorianDate: String, hijriDate: String) {
@@ -22,7 +24,7 @@ fun NetworkWatchCard(gregorianDate: String, hijriDate: String) {
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
             Text(
-                text = "NETWORK ALIGNED WATCH",
+                text = stringResource(R.string.label_network_aligned),
                 fontSize = 9.sp,
                 fontWeight = FontWeight.Black,
                 color = Color(0xFF94A3B8),

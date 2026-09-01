@@ -31,4 +31,5 @@
     <string name="label_upcoming_event">即将发生的事件</string>
     <string name="nav_hub">主页</string><string name="nav_travel">出行</string><string name="nav_alerts">提醒</string><string name="nav_map">地图</string><string name="nav_range">范围</string><string name="nav_params">参数</string><string name="nav_about">关于</string><string name="nav_jni">JNI</string>
     <string name="toolbar_audio_dnd">音频 / 勿扰</string><string name="toolbar_travel_intelligence">出行信息</string><string name="toolbar_widgets">小组件</string>
+    <string name="label_next_prayer">下一次礼拜</string><string name="label_adhan_at">宣礼时间</string><string name="label_completed">已完成</string><string name="label_moon_phase">月相</string><string name="label_lunar_cycle">朔望月周期</string><string name="label_lunar_age">月龄：%1$s</string><string name="label_hijri_day">回历日期：%1$s</string><string name="label_qibla_direction">朝向（天房）</string><string name="label_network_aligned">网络校准时钟</string><string name="label_close">关闭</string>
 </resources>

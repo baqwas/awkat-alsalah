@@ -31,4 +31,5 @@
     <string name="label_upcoming_event">Événement à venir</string>
     <string name="nav_hub">Accueil</string><string name="nav_travel">Voyage</string><string name="nav_alerts">Alertes</string><string name="nav_map">Carte</string><string name="nav_range">Période</string><string name="nav_params">Paramètres</string><string name="nav_about">À propos</string><string name="nav_jni">JNI</string>
     <string name="toolbar_audio_dnd">Audio / NPD</string><string name="toolbar_travel_intelligence">Infos voyage</string><string name="toolbar_widgets">Widgets</string>
+    <string name="label_next_prayer">Prochaine prière</string><string name="label_adhan_at">Adhan à</string><string name="label_completed">Terminé</string><string name="label_moon_phase">Phase lunaire</string><string name="label_lunar_cycle">Cycle lunaire astronomique synodique</string><string name="label_lunar_age">Âge lunaire : %1$s</string><string name="label_hijri_day">Jour hégirien : %1$s</string><string name="label_qibla_direction">Direction de la Qibla (Kaaba)</string><string name="label_network_aligned">Horloge synchronisée au réseau</string><string name="label_close">Fermer</string>
 </resources>

@@ -99,4 +99,17 @@
     <string name="toolbar_audio_dnd">Audio / DND</string>
     <string name="toolbar_travel_intelligence">Travel Intelligence</string>
     <string name="toolbar_widgets">Widgets</string>
+    <string name="label_next_prayer">Next Prayer</string>
+    <string name="label_adhan_at">Adhan at</string>
+    <string name="label_completed">Completed</string>
+    <string name="label_moon_phase">Moon Phase</string>
+    <string name="label_lunar_cycle">Synodic astronomical lunar cycle</string>
+    <string name="label_lunar_age">Lunar Age: %1$s</string>
+    <string name="label_hijri_day">Hijri Day: %1$s</string>
+    <string name="label_qibla_direction">Qibla Direction (Kaaba)</string>
+    <string name="label_network_aligned">Network Aligned Watch</string>
+    <string name="label_voluntary_prayers">Voluntary (Nafl &amp; Sunnah) Windows</string>
+    <string name="label_recommended">Recommended</string>
+    <string name="label_active_now">Active Now</string>
+    <string name="label_close">Close</string>
 </resources>
