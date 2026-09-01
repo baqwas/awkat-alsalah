@@ -1,0 +1,60 @@
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+      day: "monday"
+      time: "09:00"
+      timezone: "UTC"
+    open-pull-requests-limit: 1
+    rebase-strategy: "auto"
+    labels:
+      - "dependencies"
+      - "automerge"
+    groups:
+      github-actions:
+        patterns:
+          - "*"
+
+  - package-ecosystem: "gradle"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+      day: "monday"
+      time: "09:00"
+      timezone: "UTC"
+    open-pull-requests-limit: 1
+    rebase-strategy: "auto"
+    labels:
+      - "dependencies"
+      - "automerge"
+    allow:
+      - dependency-type: "direct"
+    ignore:
+      - dependency-name: "com.android.tools.build:gradle"
+      - dependency-name: "org.jetbrains.kotlin*"
+      - dependency-name: "androidx.*"
+      - dependency-name: "com.google.android.material"
+    groups:
+      android-gradle:
+        patterns:
+          - "*"
+
+  - package-ecosystem: "gomod"
+    directories:
+      - "/android/go"
+    schedule:
+      interval: "monthly"
+      day: "monday"
+      time: "09:00"
+      timezone: "UTC"
+    open-pull-requests-limit: 1
+    rebase-strategy: "auto"
+    labels:
+      - "dependencies"
+      - "automerge"
+    groups:
+      go:
+        patterns:
+          - "*"
