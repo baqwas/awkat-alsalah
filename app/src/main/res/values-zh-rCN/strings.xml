@@ -1,0 +1,34 @@
+<resources>
+    <string name="app_name">Awkat Al-Salah</string>
+    <string name="language">语言</string>
+    <string name="today">今天</string>
+    <string name="tomorrow">明天</string>
+    <string name="passed">已过</string>
+    <string name="next_prayer">下一次礼拜</string>
+    <string name="time_remaining">剩余时间</string>
+    <string name="selected_location">已选位置</string>
+    <string name="tab_prayers">礼拜时间</string>
+    <string name="tab_map">地图</string>
+    <string name="tab_qibla">朝向</string>
+    <string name="tab_settings">设置</string>
+    <string name="tab_alerts">提醒</string>
+    <string name="tab_range">日期范围</string>
+    <string name="tab_about">关于</string>
+    <string name="language_choose">选择显示语言</string>
+    <string name="label_ntp_live_sync">NTP 实时同步</string>
+    <string name="label_atomic_ntp">原子 NTP：%1$s</string>
+    <string name="label_calculated_for">计算位置：%1$s</string>
+    <string name="label_next_up">下一项</string>
+    <string name="label_in_progress">进行中</string>
+    <string name="label_upcoming">即将开始</string>
+    <string name="label_islamic_prayer_times">伊斯兰礼拜时间</string>
+    <string name="label_network_aligned_watch">网络校准时钟</string>
+    <string name="label_astronomical_time">天文时间</string>
+    <string name="label_sync_ntp">同步网络时间</string>
+    <string name="label_choose_location">选择位置</string>
+    <string name="synced">已同步</string>
+    <string name="label_next">下一项：%1$s</string>
+    <string name="label_upcoming_event">即将发生的事件</string>
+    <string name="nav_hub">主页</string><string name="nav_travel">出行</string><string name="nav_alerts">提醒</string><string name="nav_map">地图</string><string name="nav_range">范围</string><string name="nav_params">参数</string><string name="nav_about">关于</string><string name="nav_jni">JNI</string>
+    <string name="toolbar_audio_dnd">音频 / 勿扰</string><string name="toolbar_travel_intelligence">出行信息</string><string name="toolbar_widgets">小组件</string>
+</resources>

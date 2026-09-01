@@ -11,6 +11,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.parkcircus.prayerapp.core.HijriCalendarEngine
 import com.parkcircus.prayerapp.data.model.*
+import com.parkcircus.prayerapp.data.ThemePreferences
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,6 +24,7 @@ import java.net.InetAddress
 import java.text.SimpleDateFormat
 import java.util.*
 import kotlin.math.*
+import com.parkcircus.prayerapp.ui.theme.AppThemeOption
 
 class PrayerViewModel(application: Application) : AndroidViewModel(application), SensorEventListener {
 
@@ -40,6 +42,11 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application),
 
     private val _batterySaver = MutableStateFlow(prefs.getBoolean("battery_saver", false))
     val batterySaver: StateFlow<Boolean> = _batterySaver.asStateFlow()
+
+    private val _appTheme = MutableStateFlow(
+        ThemePreferences.read(application)
+    )
+    val appTheme: StateFlow<AppThemeOption> = _appTheme.asStateFlow()
 
     // Location State
     private val _latitude = MutableStateFlow(prefs.getFloat("saved_lat", 21.4225f).toDouble())
@@ -149,6 +156,11 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application),
     fun setBatterySaver(enabled: Boolean) {
         _batterySaver.value = enabled
         prefs.edit().putBoolean("battery_saver", enabled).apply()
+    }
+
+    fun setAppTheme(theme: AppThemeOption) {
+        _appTheme.value = theme
+        ThemePreferences.write(getApplication(), theme)
     }
 
     fun syncNtpTime() {
@@ -397,8 +409,8 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application),
         return QiblaInfo(qiblaBearing, distanceKm)
     }
 
-    fun getDualCalendarDates(epochMs: Long): Pair<String, String> {
-        return HijriCalendarEngine.getDualCalendarDates(epochMs)
+    fun getDualCalendarDates(epochMs: Long, locale: java.util.Locale = java.util.Locale.getDefault()): Pair<String, String> {
+        return HijriCalendarEngine.getDualCalendarDates(epochMs, locale)
     }
 
     fun scheduleNotifications(context: Context, prayers: List<PrayerScheduleItem>) {

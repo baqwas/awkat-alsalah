@@ -1,0 +1,34 @@
+<resources>
+    <string name="app_name">അവ്ഖാത്ത് അൽ-സ്വലാഹ്</string>
+    <string name="language">ഭാഷ</string>
+    <string name="today">ഇന്ന്</string>
+    <string name="tomorrow">നാളെ</string>
+    <string name="passed">കഴിഞ്ഞത്</string>
+    <string name="next_prayer">അടുത്ത നമസ്കാരം</string>
+    <string name="time_remaining">ശേഷിക്കുന്ന സമയം</string>
+    <string name="selected_location">തിരഞ്ഞെടുത്ത സ്ഥലം</string>
+    <string name="tab_prayers">നമസ്കാരങ്ങൾ</string>
+    <string name="tab_map">ഭൂപടം</string>
+    <string name="tab_qibla">ഖിബ്ല</string>
+    <string name="tab_settings">ക്രമീകരണങ്ങൾ</string>
+    <string name="tab_alerts">അറിയിപ്പുകൾ</string>
+    <string name="tab_range">പരിധി</string>
+    <string name="tab_about">വിവരം</string>
+    <string name="language_choose">പ്രദർശന ഭാഷ തിരഞ്ഞെടുക്കുക</string>
+    <string name="label_ntp_live_sync">NTP ലൈവ് സിങ്ക്</string>
+    <string name="label_atomic_ntp">ആറ്റോമിക് NTP: %1$s</string>
+    <string name="label_calculated_for">%1$s-നായി കണക്കാക്കിയത്</string>
+    <string name="label_next_up">അടുത്തത്</string>
+    <string name="label_in_progress">പുരോഗതിയിൽ</string>
+    <string name="label_upcoming">വരാനിരിക്കുന്നത്</string>
+    <string name="label_islamic_prayer_times">ഇസ്‌ലാമിക നമസ്കാര സമയങ്ങൾ</string>
+    <string name="label_network_aligned_watch">നെറ്റ്‌വർക്ക് ക്രമീകരിച്ച ഘടികാരം</string>
+    <string name="label_astronomical_time">ജ്യോതിശാസ്ത്ര സമയം</string>
+    <string name="label_sync_ntp">നെറ്റ്‌വർക്ക് സമയം സിങ്ക് ചെയ്യുക</string>
+    <string name="label_choose_location">സ്ഥലം തിരഞ്ഞെടുക്കുക</string>
+    <string name="synced">സിങ്ക് ചെയ്തു</string>
+    <string name="label_next">അടുത്തത്: %1$s</string>
+    <string name="label_upcoming_event">വരാനിരിക്കുന്ന ഇവന്റ്</string>
+    <string name="nav_hub">ഹബ്</string><string name="nav_travel">യാത്ര</string><string name="nav_alerts">അറിയിപ്പുകൾ</string><string name="nav_map">ഭൂപടം</string><string name="nav_range">പരിധി</string><string name="nav_params">പാരാമീറ്ററുകൾ</string><string name="nav_about">വിവരം</string><string name="nav_jni">JNI</string>
+    <string name="toolbar_audio_dnd">ഓഡിയോ / DND</string><string name="toolbar_travel_intelligence">യാത്രാ വിവരങ്ങൾ</string><string name="toolbar_widgets">വിജറ്റുകൾ</string>
+</resources>

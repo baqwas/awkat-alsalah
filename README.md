@@ -1,12 +1,15 @@
 # 🕌 Awkat Alsalah (أوقات الصلاة)
 
 [![Android CI](https://github.com/baqwas/awkat-alsalah/actions/workflows/android-ci.yml/badge.svg?branch=android)](https://github.com/baqwas/awkat-alsalah/actions/workflows/android-ci.yml)
+[![Tests](https://raw.githubusercontent.com/baqwas/awkat-alsalah/android/badges/test-status.svg)](https://github.com/baqwas/awkat-alsalah/actions/workflows/android-ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Copyright](https://img.shields.io/badge/Copyright-2026%20ParkCircus%20Productions-blue?style=flat-square)](#license-and-copyright)
+[![Copyright](https://img.shields.io/badge/Copyright-2026%20ParkCircus%20Productions-blue?style=flat-square)](#license-and-copyright) 
+
 [![Min API](https://img.shields.io/badge/API-24%2B-brightgreen.svg?style=flat&logo=android)](https://android-arsenal.com/api?level=24)
 [![Target API](https://img.shields.io/badge/Target%20API-35-blue.svg?style=flat&logo=android)](https://developer.android.com/about/versions/15)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.0%2B-purple.svg?style=flat&logo=kotlin)](https://kotlinlang.org/)
 [![Android Studio](https://img.shields.io/badge/Android%20Studio-Ladybug%20%7C%202024.2%2B-blue.svg?style=flat&logo=androidstudio)](https://developer.android.com/studio)
+
 [![GitHub issues](https://img.shields.io/github/issues/baqwas/awkat-alsalah?logo=github)](https://github.com/baqwas/awkat-alsalah/issues)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
 
@@ -81,6 +84,6 @@ Designed with a simple, low-strain dark tactical aesthetic, the application prov
 
 ## License and Copyright
 
-Copyright © 2026 **Reza Wajih**.
+Copyright © 2026 **ParkCircus Productions**. All Rights Reserved.
 
 This project is licensed under the **MIT License** - see the [LICENSE](LICENSE) file for complete details.

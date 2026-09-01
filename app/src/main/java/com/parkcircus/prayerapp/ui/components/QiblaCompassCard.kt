@@ -13,6 +13,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.util.Locale
+import com.parkcircus.prayerapp.ui.theme.AwkatVisualTokens
 
 @Composable
 fun QiblaCompassCard(
@@ -23,8 +24,9 @@ fun QiblaCompassCard(
 ) {
     Card(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF0F172A))
+        shape = AwkatVisualTokens.shape(14.dp),
+        colors = AwkatVisualTokens.cardColors(),
+        border = AwkatVisualTokens.cardBorder()
     ) {
         Row(
             modifier = Modifier

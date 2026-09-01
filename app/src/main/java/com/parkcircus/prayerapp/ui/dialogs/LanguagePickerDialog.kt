@@ -25,6 +25,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.res.stringResource
+import com.parkcircus.prayerapp.R
 
 data class LanguageOption(
     val tag: String,
@@ -35,7 +37,13 @@ data class LanguageOption(
 val supportedLanguageOptions = listOf(
     LanguageOption("", "English", "English"),
     LanguageOption("es-US", "Spanish", "Español"),
-    LanguageOption("de-DE", "German", "Deutsch")
+    LanguageOption("de-DE", "German", "Deutsch"),
+    LanguageOption("bn", "Bengali", "বাংলা"),
+    LanguageOption("fr", "French", "Français"),
+    LanguageOption("zh-CN", "Simplified Chinese", "简体中文"),
+    LanguageOption("ml", "Malayalam", "മലയാളം"),
+    LanguageOption("tr", "Turkish", "Türkçe"),
+    LanguageOption("ur", "Urdu", "اردو")
 )
 
 @Composable
@@ -57,13 +65,13 @@ fun LanguagePickerDialog(
                 Spacer(Modifier.width(8.dp))
                 Column {
                     Text(
-                        text = "Language",
+                        text = stringResource(R.string.language),
                         color = Color.White,
                         fontSize = 17.sp,
                         fontWeight = FontWeight.Black
                     )
                     Text(
-                        text = "Choose your display language",
+                        text = stringResource(R.string.language_choose),
                         color = Color(0xFF9CB0C9),
                         fontSize = 10.sp
                     )

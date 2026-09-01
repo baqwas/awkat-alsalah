@@ -1,0 +1,34 @@
+<resources>
+    <string name="app_name">Awkat Al-Salah</string>
+    <string name="language">Langue</string>
+    <string name="today">Aujourd’hui</string>
+    <string name="tomorrow">Demain</string>
+    <string name="passed">Passé</string>
+    <string name="next_prayer">Prochaine prière</string>
+    <string name="time_remaining">Temps restant</string>
+    <string name="selected_location">Lieu sélectionné</string>
+    <string name="tab_prayers">Prières</string>
+    <string name="tab_map">Carte</string>
+    <string name="tab_qibla">Qibla</string>
+    <string name="tab_settings">Paramètres</string>
+    <string name="tab_alerts">Alertes</string>
+    <string name="tab_range">Période</string>
+    <string name="tab_about">À propos</string>
+    <string name="language_choose">Choisissez votre langue d’affichage</string>
+    <string name="label_ntp_live_sync">Synchronisation NTP</string>
+    <string name="label_atomic_ntp">NTP atomique : %1$s</string>
+    <string name="label_calculated_for">Calculé pour %1$s</string>
+    <string name="label_next_up">À venir</string>
+    <string name="label_in_progress">En cours</string>
+    <string name="label_upcoming">Prochainement</string>
+    <string name="label_islamic_prayer_times">Horaires des prières islamiques</string>
+    <string name="label_network_aligned_watch">Horloge synchronisée au réseau</string>
+    <string name="label_astronomical_time">Heure astronomique</string>
+    <string name="label_sync_ntp">Synchroniser l’heure réseau</string>
+    <string name="label_choose_location">Choisir un lieu</string>
+    <string name="synced">Synchronisé</string>
+    <string name="label_next">Suivant : %1$s</string>
+    <string name="label_upcoming_event">Événement à venir</string>
+    <string name="nav_hub">Accueil</string><string name="nav_travel">Voyage</string><string name="nav_alerts">Alertes</string><string name="nav_map">Carte</string><string name="nav_range">Période</string><string name="nav_params">Paramètres</string><string name="nav_about">À propos</string><string name="nav_jni">JNI</string>
+    <string name="toolbar_audio_dnd">Audio / NPD</string><string name="toolbar_travel_intelligence">Infos voyage</string><string name="toolbar_widgets">Widgets</string>
+</resources>

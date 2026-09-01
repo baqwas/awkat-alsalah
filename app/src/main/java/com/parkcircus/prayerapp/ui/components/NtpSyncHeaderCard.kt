@@ -1,8 +1,6 @@
 package com.parkcircus.prayerapp.ui.components
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.*
@@ -16,23 +14,24 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.text.SimpleDateFormat
 import java.util.*
+import com.parkcircus.prayerapp.ui.theme.AwkatVisualTokens
+import com.parkcircus.prayerapp.R
+import androidx.compose.ui.res.stringResource
 
 @Composable
 fun NtpSyncHeaderCard(
     currentTimeMs: Long = System.currentTimeMillis(),
-    ntpOffsetMs: Long = 0L,
-    ntpStatus: String = "Synced",
     gregorianDate: String = "",
     hijriDate: String = "",
-    onSyncClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val timeFormatted = SimpleDateFormat("hh:mm:ss a", Locale.US).format(Date(currentTimeMs))
 
     Card(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF0F172A))
+        shape = AwkatVisualTokens.shape(14.dp),
+        colors = AwkatVisualTokens.cardColors(),
+        border = AwkatVisualTokens.cardBorder()
     ) {
         Column(
             modifier = Modifier
@@ -54,49 +53,21 @@ fun NtpSyncHeaderCard(
                         color = Color.White
                     )
                     Text(
-                        text = if (gregorianDate.isNotEmpty()) "$gregorianDate | $hijriDate" else "Astronomical Time",
+                        text = if (gregorianDate.isNotEmpty()) "$gregorianDate | $hijriDate"
+                        else stringResource(R.string.label_astronomical_time),
                         fontSize = 11.sp,
                         color = Color(0xFFA7F3D0)
                     )
                 }
 
-                IconButton(
-                    onClick = onSyncClick,
-                    modifier = Modifier.size(36.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Sync,
-                        contentDescription = "Sync NTP",
-                        tint = Color(0xFF34D399),
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
+                Icon(
+                    imageVector = Icons.Default.Sync,
+                    contentDescription = stringResource(R.string.label_sync_ntp),
+                    tint = Color(0xFF34D399),
+                    modifier = Modifier.size(20.dp)
+                )
             }
 
-            Surface(
-                color = Color(0xFF064E3B),
-                shape = RoundedCornerShape(6.dp)
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Atomic NTP: $ntpStatus",
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color(0xFF6EE7B7)
-                    )
-                    if (ntpOffsetMs != 0L) {
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            text = "(${if (ntpOffsetMs > 0) "+" else ""}${ntpOffsetMs}ms)",
-                            fontSize = 9.sp,
-                            color = Color(0xFFA7F3D0)
-                        )
-                    }
-                }
-            }
         }
     }
 }

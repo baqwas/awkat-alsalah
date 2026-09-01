@@ -12,7 +12,7 @@ on:
       - "android"
 
 permissions:
-  contents: read
+  contents: write
   security-events: write
 
 concurrency:
@@ -93,3 +93,76 @@ jobs:
 
       - name: Compile Debug APK
         run: ./gradlew assembleDebug --stacktrace
+
+      - name: Generate test pass badge
+        if: always()
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import glob, os, xml.etree.ElementTree as ET
+
+          results = glob.glob('app/build/test-results/testDebugUnitTest/*.xml')
+          total = passed = failed = skipped = 0
+
+          for path in results:
+              try:
+                  root = ET.parse(path).getroot()
+              except ET.ParseError:
+                  continue
+
+              tests = int(root.attrib.get('tests', 0))
+              failures = int(root.attrib.get('failures', 0))
+              errors = int(root.attrib.get('errors', 0))
+              skipped_count = int(root.attrib.get('skipped', 0))
+
+              total += tests
+              failed += failures + errors
+              skipped += skipped_count
+              passed += max(tests - failures - errors - skipped_count, 0)
+
+          if total == 0:
+              rate = 0.0
+          else:
+              rate = (passed / total) * 100.0
+
+          color = 'brightgreen' if rate >= 90 else 'yellow' if rate >= 70 else 'red'
+          value = f'{rate:.1f}% passing'
+          os.makedirs('badges', exist_ok=True)
+
+          svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="180" height="20" role="img" aria-label="tests: {value}">
+            <title>tests: {value}</title>
+            <linearGradient id="b" x2="0" y2="100%">
+              <stop offset="0" stop-color="#bbb" stop-opacity=".1"/>
+              <stop offset="1" stop-opacity=".1"/>
+            </linearGradient>
+            <mask id="a"><rect width="180" height="20" rx="3" fill="#fff"/></mask>
+            <g mask="url(#a)">
+              <path fill="#555" d="M0 0h52v20H0z"/>
+              <path fill="{color}" d="M52 0h128v20H52z"/>
+              <path fill="url(#b)" d="M0 0h180v20H0z"/>
+            </g>
+            <g fill="#fff" text-anchor="middle" font-family="DejaVu Sans,Verdana,Geneva,sans-serif" font-size="11">
+              <text x="26" y="14">tests</text>
+              <text x="116" y="14">{value}</text>
+            </g>
+          </svg>'''
+
+          with open('badges/test-status.svg', 'w', encoding='utf-8') as f:
+              f.write(svg)
+
+          print(f'Test pass rate: {value}')
+          PY
+
+      - name: Publish test badge
+        if: github.ref == 'refs/heads/android' || github.ref == 'refs/heads/main'
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add badges/test-status.svg
+          if git diff --cached --quiet; then
+            echo "No badge update required."
+          else
+            git commit -m "Update test status badge"
+            git push origin HEAD:${GITHUB_REF_NAME}
+          fi

@@ -18,6 +18,7 @@ import com.parkcircus.prayerapp.data.model.PrayerAlertSetting
 import com.parkcircus.prayerapp.data.model.PrayerScheduleItem
 import java.text.SimpleDateFormat
 import java.util.*
+import com.parkcircus.prayerapp.ui.theme.AwkatTooltip
 
 @Composable
 fun PrayerRowItem(
@@ -95,16 +96,18 @@ fun PrayerRowItem(
 
                 if (onToggleAlert != null && !prayer.name.equals("Sunrise", ignoreCase = true)) {
                     Spacer(Modifier.width(8.dp))
-                    IconButton(
-                        onClick = { onToggleAlert(prayerKey, !isAlertActive) },
-                        modifier = Modifier.size(32.dp)
-                    ) {
-                        Icon(
-                            imageVector = if (isAlertActive) Icons.Filled.Notifications else Icons.Outlined.Notifications,
-                            contentDescription = "Toggle Alert",
-                            tint = if (isAlertActive) Color(0xFFFBBF24) else Color.Gray,
-                            modifier = Modifier.size(18.dp)
-                        )
+                    AwkatTooltip(if (isAlertActive) "Disable prayer alert" else "Enable prayer alert") {
+                        IconButton(
+                            onClick = { onToggleAlert(prayerKey, !isAlertActive) },
+                            modifier = Modifier.size(32.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (isAlertActive) Icons.Filled.Notifications else Icons.Outlined.Notifications,
+                                contentDescription = if (isAlertActive) "Disable prayer alert" else "Enable prayer alert",
+                                tint = if (isAlertActive) Color(0xFFFBBF24) else Color.Gray,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
                     }
                 }
             }

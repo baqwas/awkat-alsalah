@@ -18,13 +18,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.parkcircus.prayerapp.data.model.CalculationMethod
 import com.parkcircus.prayerapp.data.model.Madhab
+import com.parkcircus.prayerapp.ui.theme.AppThemeOption
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CalculationParametersDialog(
     currentMethodId: Int,
     currentMadhabId: Int,
+    currentTheme: AppThemeOption,
     onSaveParameters: (Int, Int) -> Unit,
+    onThemeSelected: (AppThemeOption) -> Unit,
     onDismiss: () -> Unit
 ) {
     var selectedMethodId by remember { mutableStateOf(currentMethodId) }
@@ -178,6 +181,41 @@ fun CalculationParametersDialog(
                                     modifier = Modifier.size(18.dp)
                                 )
                             }
+
+                        }
+                    }
+                }
+
+                HorizontalDivider(color = Color(0x2234D399), thickness = 1.dp)
+                Text(
+                    "APP APPEARANCE",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary,
+                    letterSpacing = 1.sp
+                )
+                AppThemeOption.entries.forEach { theme ->
+                    val isSelected = currentTheme == theme
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onThemeSelected(theme) },
+                        shape = RoundedCornerShape(8.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
+                            else MaterialTheme.colorScheme.surfaceVariant
+                        )
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(10.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(theme.displayName, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                Text(theme.description, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
+                            }
+                            if (isSelected) Icon(Icons.Default.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                         }
                     }
                 }

@@ -20,6 +20,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.util.Locale
+import com.parkcircus.prayerapp.ui.theme.AwkatVisualTokens
 
 data class MoonPhaseData(
     val phaseName: String,
@@ -74,9 +75,9 @@ fun MoonPhaseCard(
         modifier = modifier
             .fillMaxWidth()
             .then(if (onCardClick != null) Modifier.clickable { onCardClick() } else Modifier),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF111C2D)),
-        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF1D2C3D))
+        shape = AwkatVisualTokens.shape(20.dp),
+        colors = AwkatVisualTokens.cardColors(),
+        border = AwkatVisualTokens.cardBorder()
     ) {
         Column(
             modifier = Modifier

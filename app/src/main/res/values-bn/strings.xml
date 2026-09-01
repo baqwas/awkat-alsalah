@@ -1,0 +1,34 @@
+<resources>
+    <string name="app_name">আওকাত আল-সালাহ</string>
+    <string name="language">ভাষা</string>
+    <string name="today">আজ</string>
+    <string name="tomorrow">আগামীকাল</string>
+    <string name="passed">অতীত</string>
+    <string name="next_prayer">পরবর্তী নামাজ</string>
+    <string name="time_remaining">অবশিষ্ট</string>
+    <string name="selected_location">নির্বাচিত স্থান</string>
+    <string name="tab_prayers">নামাজ</string>
+    <string name="tab_map">মানচিত্র</string>
+    <string name="tab_qibla">কিবলা</string>
+    <string name="tab_settings">সেটিংস</string>
+    <string name="tab_alerts">সতর্কতা</string>
+    <string name="tab_range">পরিসর</string>
+    <string name="tab_about">সম্পর্কে</string>
+    <string name="language_choose">আপনার প্রদর্শনের ভাষা নির্বাচন করুন</string>
+    <string name="label_ntp_live_sync">NTP লাইভ সিঙ্ক</string>
+    <string name="label_atomic_ntp">অ্যাটমিক NTP: %1$s</string>
+    <string name="label_calculated_for">%1$s-এর জন্য গণনা করা হয়েছে</string>
+    <string name="label_next_up">পরবর্তী</string>
+    <string name="label_in_progress">চলমান</string>
+    <string name="label_upcoming">আসন্ন</string>
+    <string name="label_islamic_prayer_times">ইসলামিক নামাজের সময়</string>
+    <string name="label_network_aligned_watch">নেটওয়ার্ক সামঞ্জস্যপূর্ণ ঘড়ি</string>
+    <string name="label_astronomical_time">জ্যোতির্বৈজ্ঞানিক সময়</string>
+    <string name="label_sync_ntp">নেটওয়ার্ক সময় সিঙ্ক করুন</string>
+    <string name="label_choose_location">স্থান নির্বাচন করুন</string>
+    <string name="synced">সিঙ্ক হয়েছে</string>
+    <string name="label_next">পরবর্তী: %1$s</string>
+    <string name="label_upcoming_event">আসন্ন ইভেন্ট</string>
+    <string name="nav_hub">হাব</string><string name="nav_travel">ভ্রমণ</string><string name="nav_alerts">সতর্কতা</string><string name="nav_map">মানচিত্র</string><string name="nav_range">পরিসর</string><string name="nav_params">প্যারামিটার</string><string name="nav_about">সম্পর্কে</string><string name="nav_jni">JNI</string>
+    <string name="toolbar_audio_dnd">অডিও / DND</string><string name="toolbar_travel_intelligence">ভ্রমণ তথ্য</string><string name="toolbar_widgets">উইজেট</string>
+</resources>

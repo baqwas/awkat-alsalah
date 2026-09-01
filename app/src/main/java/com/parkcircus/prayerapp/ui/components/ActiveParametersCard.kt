@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.parkcircus.prayerapp.ui.theme.AwkatVisualTokens
 
 @Composable
 fun ActiveParametersCard(
@@ -26,8 +27,9 @@ fun ActiveParametersCard(
         modifier = modifier
             .fillMaxWidth()
             .clickable { onClick() },
-        shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF0F172A))
+        shape = AwkatVisualTokens.shape(12.dp),
+        colors = AwkatVisualTokens.cardColors(),
+        border = AwkatVisualTokens.cardBorder()
     ) {
         Row(
             modifier = Modifier

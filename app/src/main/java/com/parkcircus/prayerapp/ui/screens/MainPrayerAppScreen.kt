@@ -25,22 +25,34 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.parkcircus.prayerapp.PrayerViewModel
+import com.parkcircus.prayerapp.R
+import com.parkcircus.prayerapp.core.SolarPhaseEngine
 import com.parkcircus.prayerapp.data.model.CalculationMethod
 import com.parkcircus.prayerapp.data.model.Madhab
 import com.parkcircus.prayerapp.ui.components.ActiveParametersCard
 import com.parkcircus.prayerapp.ui.components.LocationBasisCard
 import com.parkcircus.prayerapp.ui.components.MoonPhaseCard
+import com.parkcircus.prayerapp.ui.components.NtpSyncHeaderCard
 import com.parkcircus.prayerapp.ui.dialogs.*
+import com.parkcircus.prayerapp.ui.theme.AppThemeOption
+import com.parkcircus.prayerapp.ui.theme.AwkatTooltip
+import com.parkcircus.prayerapp.ui.theme.solarGradientPalette
 import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.Date
@@ -113,30 +125,31 @@ private fun RowScope.ToolbarActionButton(
     tint: Color,
     onClick: () -> Unit
 ) {
-    Surface(
-        modifier = Modifier
-            .weight(1f)
-            .height(42.dp)
-            .clickable(onClick = onClick),
-        color = tint.copy(alpha = 0.12f),
-        shape = RoundedCornerShape(9.dp),
-        border = BorderStroke(1.dp, tint.copy(alpha = 0.55f))
-    ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 3.dp, vertical = 4.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
+    AwkatTooltip(label.replace('\n', ' '), modifier = Modifier.weight(1f)) {
+        Surface(
+            modifier = Modifier
+                .height(42.dp)
+                .clickable(onClick = onClick),
+            color = tint.copy(alpha = 0.12f),
+            shape = RoundedCornerShape(9.dp),
+            border = BorderStroke(1.dp, tint.copy(alpha = 0.55f))
         ) {
-            Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(16.dp))
-            Text(
-                text = label,
-                color = Color(0xFFDCEBFA),
-                fontSize = 8.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 2,
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                lineHeight = 9.sp
-            )
+            Column(
+                modifier = Modifier.padding(horizontal = 3.dp, vertical = 4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(16.dp))
+                Text(
+                    text = label,
+                    color = Color(0xFFDCEBFA),
+                    fontSize = 8.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 2,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    lineHeight = 9.sp
+                )
+            }
         }
     }
 }
@@ -406,6 +419,13 @@ private fun HomePrayerRow(
     accent: Color = Color(0xFF34D399),
     tint: Color = Color(0xFF34D399)
 ) {
+    val stateColor = when {
+        active -> Color(0xFF34D399)
+        status.equals(stringResource(R.string.passed), ignoreCase = true) -> Color(0xFFB0B8C4)
+        else -> Color(0xFF60A5FA)
+    }
+    val stateAlpha = if (active) 1f else 0.84f
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -418,7 +438,7 @@ private fun HomePrayerRow(
                 modifier = Modifier
                     .size(28.dp)
                     .background(
-                        if (active) accent.copy(alpha = 0.22f) else tint.copy(alpha = 0.12f),
+                        stateColor.copy(alpha = if (active) 0.22f else 0.10f),
                         RoundedCornerShape(8.dp)
                     ),
                 contentAlignment = Alignment.Center
@@ -426,7 +446,7 @@ private fun HomePrayerRow(
                 Icon(
                     imageVector = icon,
                     contentDescription = prayerName,
-                    tint = if (active) accent else tint,
+                    tint = stateColor,
                     modifier = Modifier.size(16.dp)
                 )
             }
@@ -434,13 +454,13 @@ private fun HomePrayerRow(
             Column {
                 Text(
                     text = prayerName,
-                    color = Color.White,
+                    color = stateColor.copy(alpha = stateAlpha),
                     fontWeight = FontWeight.Bold,
                     fontSize = 16.sp
                 )
                 Text(
                     text = status,
-                    color = Color(0xFF8FB5FF),
+                    color = stateColor.copy(alpha = 0.76f),
                     fontSize = 9.sp,
                     fontWeight = FontWeight.Medium
                 )
@@ -448,9 +468,12 @@ private fun HomePrayerRow(
         }
 
         Surface(
-            color = if (active) accent.copy(alpha = 0.18f) else Color(0xFF1A2B3D),
+            color = stateColor.copy(alpha = if (active) 0.18f else 0.08f),
             shape = RoundedCornerShape(10.dp),
-            border = BorderStroke(1.dp, if (active) accent.copy(alpha = 0.4f) else Color(0xFF273B54)),
+            border = BorderStroke(
+                if (active) 1.5.dp else 1.dp,
+                stateColor.copy(alpha = if (active) 0.9f else 0.56f)
+            ),
             modifier = Modifier
                 .width(110.dp)
                 .height(38.dp)
@@ -458,7 +481,7 @@ private fun HomePrayerRow(
             Box(contentAlignment = Alignment.Center) {
                 Text(
                     text = time,
-                    color = if (active) accent else Color(0xFF9DB7CD),
+                    color = stateColor,
                     fontWeight = FontWeight.Bold,
                     fontSize = 16.sp,
                     fontFamily = FontFamily.Monospace
@@ -479,6 +502,11 @@ fun MainPrayerAppScreen(
     val currentTime by viewModel.currentTime.collectAsState()
     val ntpOffset by viewModel.ntpOffset.collectAsState()
     val ntpStatus by viewModel.ntpStatus.collectAsState()
+    val localizedNtpStatus = if (ntpStatus.equals("Synced", ignoreCase = true)) {
+        stringResource(R.string.synced)
+    } else {
+        ntpStatus
+    }
     val lat by viewModel.latitude.collectAsState()
     val lng by viewModel.longitude.collectAsState()
     val placeName by viewModel.placeName.collectAsState()
@@ -486,6 +514,7 @@ fun MainPrayerAppScreen(
     val asrMadhab by viewModel.asrMadhab.collectAsState()
     val prayerAlerts by viewModel.prayerAlerts.collectAsState()
     val batterySaver by viewModel.batterySaver.collectAsState()
+    val appTheme by viewModel.appTheme.collectAsState()
 
     var selectedNav by remember { mutableStateOf("Hub") }
     var showCalculationDialog by remember { mutableStateOf(false) }
@@ -498,6 +527,7 @@ fun MainPrayerAppScreen(
     var showMapScreen by remember { mutableStateOf(false) }
     var showTravelScreen by remember { mutableStateOf(false) }
     var showLanguageDialog by remember { mutableStateOf(false) }
+    var showSolarDialog by remember { mutableStateOf(false) }
     var use24Hour by remember { mutableStateOf(true) }
     var useMiles by remember { mutableStateOf(false) }
     var selectedLanguageTag by remember {
@@ -508,11 +538,36 @@ fun MainPrayerAppScreen(
         )
     }
 
-    val (gregorianDate, hijriDate) = remember(currentTime) {
-        viewModel.getDualCalendarDates(currentTime)
+    val appLocale = LocalConfiguration.current.locales[0]
+    val (gregorianDate, hijriDate) = remember(currentTime, appLocale) {
+        viewModel.getDualCalendarDates(
+            currentTime,
+            appLocale
+        )
     }
     val prayers = remember(lat, lng, currentTime, calcMethod, asrMadhab) {
         viewModel.calculatePrayerSchedule(lat, lng, currentTime, calcMethod, asrMadhab)
+    }
+    val sunriseTime = prayers.firstOrNull { isSunriseMarker(it.name) }?.timeMs
+    val sunsetTime = prayers.firstOrNull { it.name.equals("Maghrib", ignoreCase = true) }?.timeMs
+    val daylightProgress = remember(currentTime, sunriseTime, sunsetTime) {
+        if (sunriseTime == null || sunsetTime == null || sunsetTime <= sunriseTime) {
+            0f
+        } else {
+            ((currentTime - sunriseTime).toFloat() / (sunsetTime - sunriseTime).toFloat()).coerceIn(0f, 1f)
+        }
+    }
+    val gradientPalette = remember(appTheme) { solarGradientPalette(appTheme) }
+    val dayGradient = remember(daylightProgress, gradientPalette) {
+        Brush.verticalGradient(
+            colors = listOf(
+                lerp(gradientPalette.dawn, gradientPalette.zenith, daylightProgress),
+                lerp(gradientPalette.zenith, gradientPalette.sunset, daylightProgress)
+            )
+        )
+    }
+    val solarSnapshot = remember(lat, lng, currentTime, prayers) {
+        SolarPhaseEngine.calculate(lat, lng, currentTime, prayers)
     }
     val qiblaInfo = remember(lat, lng) {
         viewModel.calculateQiblaCompass(lat, lng)
@@ -556,18 +611,19 @@ fun MainPrayerAppScreen(
     }
 
     val navItems = listOf(
-        BottomNavItem("Hub", "Hub", Icons.Default.Home),
-        BottomNavItem("Travel", "Travel", Icons.Default.Flight),
-        BottomNavItem("Alerts", "Alerts", Icons.Default.Notifications),
-        BottomNavItem("Map", "Map", Icons.Default.Map),
-        BottomNavItem("Range", "Range", Icons.Default.DateRange),
-        BottomNavItem("Params", "Params", Icons.Default.Settings),
-        BottomNavItem("About", "About", Icons.Default.Info),
-        BottomNavItem("JNI", "Jni", Icons.Default.Code)
+        BottomNavItem("Hub", stringResource(R.string.nav_hub), Icons.Default.Home),
+        BottomNavItem("Travel", stringResource(R.string.nav_travel), Icons.Default.Flight),
+        BottomNavItem("Alerts", stringResource(R.string.nav_alerts), Icons.Default.Notifications),
+        BottomNavItem("Map", stringResource(R.string.nav_map), Icons.Default.Map),
+        BottomNavItem("Range", stringResource(R.string.nav_range), Icons.Default.DateRange),
+        BottomNavItem("Params", stringResource(R.string.nav_params), Icons.Default.Settings),
+        BottomNavItem("About", stringResource(R.string.nav_about), Icons.Default.Info),
+        BottomNavItem("JNI", stringResource(R.string.nav_jni), Icons.Default.Code)
     )
 
-    LaunchedEffect(selectedNav) {
-        when (selectedNav) {
+    fun selectNavigation(key: String) {
+        selectedNav = key
+        when (key) {
             "Travel" -> {
                 showTravelScreen = true
             }
@@ -593,7 +649,6 @@ fun MainPrayerAppScreen(
             }
             "JNI" -> {
                 showUserGuideDialog = true
-                selectedNav = "Hub"
             }
         }
     }
@@ -607,7 +662,7 @@ fun MainPrayerAppScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(Color(0xFF071827))
+                        .background(MaterialTheme.colorScheme.surface)
                         .padding(horizontal = 12.dp, vertical = 8.dp)
                 ) {
                     Row(
@@ -639,6 +694,19 @@ fun MainPrayerAppScreen(
                                 color = Color(0xFFEEFBFF),
                                 fontFamily = FontFamily.Monospace
                             )
+                            Surface(
+                                modifier = Modifier.clickable { showSolarDialog = true },
+                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
+                                shape = RoundedCornerShape(999.dp)
+                            ) {
+                                Text(
+                                    text = "${solarSnapshot.phase.icon} ${solarSnapshot.phase.shortLabel}",
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                                    color = MaterialTheme.colorScheme.primary,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
                         }
                     }
                     Row(
@@ -648,13 +716,13 @@ fun MainPrayerAppScreen(
                         horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
                         ToolbarActionButton(
-                            label = "Audio /\nDND",
+                            label = stringResource(R.string.toolbar_audio_dnd),
                             icon = Icons.Default.NotificationsActive,
                             tint = Color(0xFFFFC857),
                             onClick = { showAlertsDialog = true }
                         )
                         ToolbarActionButton(
-                            label = "Travel\nIntelligence",
+                            label = stringResource(R.string.toolbar_travel_intelligence),
                             icon = Icons.Default.Flight,
                             tint = Color(0xFF67E8F9),
                             onClick = {
@@ -663,13 +731,13 @@ fun MainPrayerAppScreen(
                             }
                         )
                         ToolbarActionButton(
-                            label = "Widgets",
+                            label = stringResource(R.string.toolbar_widgets),
                             icon = Icons.Default.Widgets,
                             tint = Color(0xFF7DD3FC),
                             onClick = { showTabulationDialog = true }
                         )
                         ToolbarActionButton(
-                            label = "Language",
+                            label = stringResource(R.string.language),
                             icon = Icons.Default.Language,
                             tint = Color(0xFFE9D5FF),
                             onClick = { showLanguageDialog = true }
@@ -680,7 +748,7 @@ fun MainPrayerAppScreen(
         },
         bottomBar = {
             BottomAppBar(
-                containerColor = Color(0xFF071827),
+                containerColor = MaterialTheme.colorScheme.surface,
                 contentPadding = PaddingValues(0.dp),
                 tonalElevation = 0.dp
             ) {
@@ -693,49 +761,58 @@ fun MainPrayerAppScreen(
                 ) {
                     navItems.forEach { item ->
                         val selected = item.key == selectedNav
-                        Column(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clickable { selectedNav = item.key }
-                                .padding(top = 2.dp, bottom = 0.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(3.dp)
-                        ) {
-                            Box(
+                        AwkatTooltip(item.label, modifier = Modifier.weight(1f)) {
+                            Column(
                                 modifier = Modifier
-                                    .size(28.dp)
-                                    .background(
-                                        if (selected) Color(0xFF0D3B32) else Color.Transparent,
-                                        CircleShape
-                                    ),
-                                contentAlignment = Alignment.Center
+                                    .clickable { selectNavigation(item.key) }
+                                    .padding(top = 2.dp, bottom = 0.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(3.dp)
                             ) {
-                                Icon(
-                                    imageVector = item.icon,
-                                    contentDescription = item.label,
-                                    tint = if (selected) Color.White else Color(0xFF8FB5FF),
-                                    modifier = Modifier.size(18.dp)
+                                Box(
+                                    modifier = Modifier
+                                        .size(28.dp)
+                                        .background(
+                                            if (selected) Color(0xFF0D3B32) else Color.Transparent,
+                                            CircleShape
+                                        ),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = item.icon,
+                                        contentDescription = item.label,
+                                        tint = if (selected) Color.White else Color(0xFF8FB5FF),
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                                Text(
+                                    text = item.label.uppercase(),
+                                    color = if (selected) Color.White else Color(0xFF9FB4D0),
+                                    fontSize = 8.sp,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                                    letterSpacing = 0.4.sp,
+                                    maxLines = 1
                                 )
                             }
-                            Text(
-                                text = item.label.uppercase(),
-                                color = if (selected) Color.White else Color(0xFF9FB4D0),
-                                fontSize = 8.sp,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                                letterSpacing = 0.4.sp,
-                                maxLines = 1
-                            )
                         }
                     }
                 }
             }
         },
-        containerColor = Color(0xFF020B16)
+        containerColor = MaterialTheme.colorScheme.background
     ) { innerPadding ->
         val homeContentModifier = Modifier
             .fillMaxSize()
             .padding(innerPadding)
             .padding(horizontal = 12.dp, vertical = 6.dp)
+            .drawBehind {
+                drawRect(dayGradient)
+                drawCircle(
+                    color = gradientPalette.horizonGlow.copy(alpha = 0.12f),
+                    radius = size.maxDimension * 0.75f,
+                    center = Offset(size.width / 2f, size.height)
+                )
+            }
             .verticalScroll(rememberScrollState())
 
         if (showTravelScreen) {
@@ -851,31 +928,35 @@ fun MainPrayerAppScreen(
                                 fontSize = 11.sp,
                                 lineHeight = 16.sp
                             )
-                            Button(
-                                onClick = { showLocationDialog = true },
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF087EA4)),
-                                shape = RoundedCornerShape(10.dp),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Icon(Icons.Default.LocationOn, contentDescription = null, modifier = Modifier.size(17.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text("Choose location", fontWeight = FontWeight.Bold)
+                            AwkatTooltip("Choose a location and recalculate prayer times") {
+                                Button(
+                                    onClick = { showLocationDialog = true },
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF087EA4)),
+                                    shape = RoundedCornerShape(10.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Icon(Icons.Default.LocationOn, contentDescription = null, modifier = Modifier.size(17.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Choose location", fontWeight = FontWeight.Bold)
+                                }
                             }
                         }
                     }
                 }
-                IconButton(
-                    onClick = {
-                        showTravelScreen = false
-                        selectedNav = "Hub"
-                    },
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(10.dp)
-                        .background(Color(0xFF0B132B), CircleShape)
-                        .border(1.dp, Color(0xFF2DD4BF), CircleShape)
-                ) {
-                    Icon(Icons.Default.Close, contentDescription = "Close travel", tint = Color.White)
+                AwkatTooltip("Close travel settings") {
+                    IconButton(
+                        onClick = {
+                            showTravelScreen = false
+                            selectedNav = "Hub"
+                        },
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(10.dp)
+                            .background(Color(0xFF0B132B), CircleShape)
+                            .border(1.dp, Color(0xFF2DD4BF), CircleShape)
+                    ) {
+                        Icon(Icons.Default.Close, contentDescription = "Close travel", tint = Color.White)
+                    }
                 }
             }
         } else if (showMapScreen) {
@@ -886,15 +967,17 @@ fun MainPrayerAppScreen(
                     .background(Color(0xFF031220))
             ) {
                 MapScreen(viewModel = viewModel, modifier = Modifier.fillMaxSize())
-                IconButton(
-                    onClick = { showMapScreen = false },
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(12.dp)
-                        .background(Color(0xFF0B132B), CircleShape)
-                        .border(1.dp, Color(0xFF2DD4BF), CircleShape)
-                ) {
-                    Icon(Icons.Default.Close, contentDescription = "Close map", tint = Color.White)
+                AwkatTooltip("Close map") {
+                    IconButton(
+                        onClick = { showMapScreen = false },
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(12.dp)
+                            .background(Color(0xFF0B132B), CircleShape)
+                            .border(1.dp, Color(0xFF2DD4BF), CircleShape)
+                    ) {
+                        Icon(Icons.Default.Close, contentDescription = "Close map", tint = Color.White)
+                    }
                 }
             }
         } else {
@@ -902,6 +985,12 @@ fun MainPrayerAppScreen(
                 modifier = homeContentModifier,
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                NtpSyncHeaderCard(
+                    currentTimeMs = currentTime,
+                    gregorianDate = gregorianDate,
+                    hijriDate = hijriDate,
+                    modifier = Modifier.fillMaxWidth()
+                )
                 Surface(
                     color = Color(0xFF071B2E),
                     shape = RoundedCornerShape(18.dp),
@@ -919,14 +1008,7 @@ fun MainPrayerAppScreen(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text(
-                                text = "21:36",
-                                color = Color.White,
-                                fontSize = 17.sp,
-                                fontWeight = FontWeight.Bold,
-                                fontFamily = FontFamily.Monospace
-                            )
-                            Text(
-                                text = "Today",
+                                text = stringResource(R.string.today),
                                 color = Color(0xFFB9D5FF),
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold
@@ -948,16 +1030,11 @@ fun MainPrayerAppScreen(
                                     Text(text = "☾", fontSize = 15.sp)
                                 }
                                 Spacer(Modifier.width(8.dp))
-                                Column {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
                                     Text(
-                                        text = "Awkat",
-                                        color = Color(0xFF2DD4BF),
-                                        fontSize = 22.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        lineHeight = 22.sp
-                                    )
-                                    Text(
-                                        text = "AlSalah",
+                                        text = "Awkat AlSalah",
                                         color = Color(0xFF2DD4BF),
                                         fontSize = 22.sp,
                                         fontWeight = FontWeight.Bold,
@@ -1001,7 +1078,7 @@ fun MainPrayerAppScreen(
                         }
 
                         Text(
-                            text = "Islamic Prayer Times",
+                            text = stringResource(R.string.label_islamic_prayer_times),
                             color = Color(0xFFAFBCD4),
                             fontSize = 10.sp,
                             lineHeight = 14.sp
@@ -1029,63 +1106,22 @@ fun MainPrayerAppScreen(
                             )
                             Spacer(Modifier.width(8.dp))
                             Text(
-                                text = "NTP Live Sync",
+                                text = stringResource(R.string.label_ntp_live_sync),
                                 color = Color(0xFFB7D1E7),
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
                         Text(
-                            text = "${SimpleDateFormat("HH:mm:ss", Locale.US).format(Date(currentTime))}",
-                            color = Color.White,
+                            text = stringResource(
+                                R.string.label_atomic_ntp,
+                                "$localizedNtpStatus${if (ntpOffset != 0L) " (${if (ntpOffset > 0) "+" else ""}$ntpOffset)" else ""}"
+                            ),
+                            color = Color(0xFF6EE7B7),
                             fontWeight = FontWeight.Bold,
                             fontFamily = FontFamily.Monospace,
-                            fontSize = 12.sp
+                            fontSize = 10.sp
                         )
-                    }
-                    HorizontalDivider(color = Color(0xFF1E3A52), thickness = 1.dp, modifier = Modifier.padding(horizontal = 12.dp))
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 9.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "Gregorian",
-                                    color = Color(0xFF8FA9C6),
-                                    fontSize = 9.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = 0.8.sp
-                                )
-                                Text(
-                                    text = gregorianDate,
-                                    color = Color(0xFFCFDDF3),
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 12.sp
-                                )
-                            }
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "Hijri",
-                                    color = Color(0xFF8FA9C6),
-                                    fontSize = 9.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = 0.8.sp
-                                )
-                                Text(
-                                    text = hijriDate,
-                                    color = Color(0xFF8EE7D5),
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 12.sp,
-                                    fontFamily = FontFamily.Monospace
-                                )
-                            }
-                        }
                     }
                 }
 
@@ -1108,7 +1144,7 @@ fun MainPrayerAppScreen(
                                 )
                                 Spacer(Modifier.width(8.dp))
                                 Text(
-                                    text = "UPCOMING EVENT",
+                                    text = stringResource(R.string.label_upcoming_event),
                                     color = Color(0xFFB8D2F8),
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Black,
@@ -1122,6 +1158,30 @@ fun MainPrayerAppScreen(
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                             )
+                        }
+                        Surface(
+                            modifier = Modifier
+                                .clickable { showSolarDialog = true }
+                                .fillMaxWidth(),
+                            color = gradientPalette.horizonGlow.copy(alpha = 0.12f),
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = "${solarSnapshot.phase.icon} ${solarSnapshot.phase.label}",
+                                    color = gradientPalette.horizonGlow,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = "${"%.1f".format(Locale.US, solarSnapshot.solarAltitude)}° · ${(solarSnapshot.cycleProgress * 100).toInt()}%",
+                                    color = Color(0xFFB8D2F8),
+                                    fontSize = 10.sp
+                                )
+                            }
                         }
 
                         val activeEvent = remember(prayers, currentTime) {
@@ -1188,27 +1248,57 @@ fun MainPrayerAppScreen(
                                         fontWeight = FontWeight.Bold
                                     )
                                     Text(
-                                        text = if (activePrayerItem != null) "In progress" else "Next up",
+                                        text = "${solarSnapshot.phase.shortLabel} · " +
+                                            if (activePrayerItem != null) {
+                                                stringResource(R.string.label_in_progress)
+                                            } else {
+                                                stringResource(R.string.label_next_up)
+                                            },
                                         color = Color(0xFF9CB0C9),
                                         fontSize = 9.sp
                                     )
                                 }
                             }
-                            Button(
-                                onClick = { use24Hour = !use24Hour },
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = prayerEventColor(activePrayerName).copy(alpha = 0.18f)),
-                                shape = RoundedCornerShape(10.dp),
-                                border = BorderStroke(1.dp, prayerEventColor(activePrayerName).copy(alpha = 0.35f))
-                            ) {
-                                Text(
-                                    text = activePrayerTime,
-                                    color = prayerEventColor(activePrayerName),
-                                    fontWeight = FontWeight.Bold,
-                                    fontFamily = FontFamily.Monospace,
-                                    fontSize = 14.sp
-                                )
+                            AwkatTooltip("Switch between 12-hour and 24-hour time") {
+                                Button(
+                                    onClick = { use24Hour = !use24Hour },
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = prayerEventColor(activePrayerName).copy(alpha = 0.18f)),
+                                    shape = RoundedCornerShape(10.dp),
+                                    border = BorderStroke(1.dp, prayerEventColor(activePrayerName).copy(alpha = 0.35f))
+                                ) {
+                                    Text(
+                                        text = activePrayerTime,
+                                        color = prayerEventColor(activePrayerName),
+                                        fontWeight = FontWeight.Bold,
+                                        fontFamily = FontFamily.Monospace,
+                                        fontSize = 14.sp
+                                    )
+                                }
                             }
+                        }
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.LocationOn,
+                                contentDescription = "Calculation location",
+                                tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.85f),
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Spacer(Modifier.width(5.dp))
+                            Text(
+                                text = stringResource(R.string.label_calculated_for, placeName),
+                                color = Color(0xFFB8D2F8),
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
 
                         Row(
@@ -1217,7 +1307,11 @@ fun MainPrayerAppScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = if (nextPrayer == null) "Now" else "Next: ${nextPrayer.name}",
+                                text = if (nextPrayer == null) {
+                                    stringResource(R.string.label_in_progress)
+                                } else {
+                                    stringResource(R.string.label_next, nextPrayer.name)
+                                },
                                 color = Color(0xFFBFEAFF),
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold
@@ -1248,7 +1342,7 @@ fun MainPrayerAppScreen(
                         }
 
                         displayPrayerRows.forEach { item ->
-                            val isActive = item.name == activePrayerName
+                            val isActive = activePrayerItem?.name == item.name
                             val isPast = item.timeMs < currentTime && !isActive
                             val isNext = item.name == nextPrayer?.name && !isActive
                             HomePrayerRow(
@@ -1257,10 +1351,10 @@ fun MainPrayerAppScreen(
                                 time = formatPrayerTime(item.timeMs, use24Hour),
                                 active = isActive,
                                 status = when {
-                                    isActive -> "Active"
-                                    isNext -> "Next"
-                                    isPast -> "Passed"
-                                    else -> "Upcoming"
+                                    isActive -> stringResource(R.string.label_in_progress)
+                                    isNext -> stringResource(R.string.label_next_up)
+                                    isPast -> stringResource(R.string.passed)
+                                    else -> stringResource(R.string.label_upcoming)
                                 },
                                 accent = prayerEventColor(item.name),
                                 tint = prayerEventColor(item.name)
@@ -1459,10 +1553,12 @@ fun MainPrayerAppScreen(
         CalculationParametersDialog(
             currentMethodId = calcMethod,
             currentMadhabId = asrMadhab,
+            currentTheme = appTheme,
             onSaveParameters = { methodId, madhabId ->
                 viewModel.updateCalculationParameters(methodId, madhabId)
                 showCalculationDialog = false
             },
+            onThemeSelected = viewModel::setAppTheme,
             onDismiss = { showCalculationDialog = false }
         )
     }
@@ -1531,5 +1627,8 @@ fun MainPrayerAppScreen(
 
     if (showAboutDialog) {
         AboutDialog(onDismiss = { showAboutDialog = false })
+    }
+    if (showSolarDialog) {
+        SolarCycleDialog(snapshot = solarSnapshot, onDismiss = { showSolarDialog = false })
     }
 }

@@ -12,6 +12,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.parkcircus.prayerapp.BuildConfig
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -36,7 +37,7 @@ fun AboutDialog(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text("AwkatAlsalah Prayer Times & Ephemeris", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.White)
-                Text("Version 1.0.0 (Production Engine)", fontSize = 11.sp, color = Color(0xFF34D399))
+                Text("Version ${BuildConfig.VERSION_NAME} (Production Engine)", fontSize = 11.sp, color = Color(0xFF34D399))
                 Spacer(Modifier.height(4.dp))
                 Text("• Fully autonomous offline Jean Meeus astronomical algorithms.", fontSize = 10.sp, color = Color.LightGray)
                 Text("• Atomic NTP network time synchronization protocol.", fontSize = 10.sp, color = Color.LightGray)
