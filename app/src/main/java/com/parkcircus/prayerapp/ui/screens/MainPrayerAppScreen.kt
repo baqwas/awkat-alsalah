@@ -6,12 +6,6 @@ import android.os.Build
 import android.os.LocaleList
 import android.content.Context
 import android.content.res.Configuration
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -56,10 +50,10 @@ import com.parkcircus.prayerapp.ui.components.LocationBasisCard
 import com.parkcircus.prayerapp.ui.components.MoonPhaseCard
 import com.parkcircus.prayerapp.ui.components.NtpSyncHeaderCard
 import com.parkcircus.prayerapp.ui.dialogs.*
-import com.parkcircus.prayerapp.ui.theme.AppThemeOption
 import com.parkcircus.prayerapp.ui.theme.AwkatTooltip
 import com.parkcircus.prayerapp.ui.theme.solarGradientPalette
 import com.parkcircus.prayerapp.ui.util.rememberSystemPowerSaverEnabled
+import com.parkcircus.prayerapp.ui.util.rememberBreathingScale
 import com.parkcircus.prayerapp.feedback.HapticFeedback
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -397,15 +391,7 @@ private fun HomePrayerRow(
     status: String
 ) {
     val powerSaverEnabled = rememberSystemPowerSaverEnabled()
-    val breathingScale by rememberInfiniteTransition(label = "home prayer row breathing").animateFloat(
-        initialValue = 1f,
-        targetValue = 1.008f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1800, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "home prayer row scale"
-    )
+    val breathingScale = rememberBreathingScale(!powerSaverEnabled)
     val stateColor = when {
         active -> Color(0xFF34D399)
         status.equals(stringResource(R.string.passed), ignoreCase = true) -> Color(0xFFB0B8C4)

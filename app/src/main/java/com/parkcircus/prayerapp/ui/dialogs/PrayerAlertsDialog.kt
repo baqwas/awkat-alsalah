@@ -17,6 +17,7 @@ import com.parkcircus.prayerapp.data.model.PrayerAlertSetting
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
+@Suppress("UNUSED_PARAMETER")
 @Composable
 fun PrayerAlertsDialog(
     alerts: Map<String, PrayerAlertSetting>,

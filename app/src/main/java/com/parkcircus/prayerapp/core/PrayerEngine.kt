@@ -6,6 +6,7 @@ import com.parkcircus.prayerapp.data.model.PrayerScheduleItem
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+@Suppress("unused")
 object PrayerEngine {
     suspend fun calculate(
         latitude: Double,

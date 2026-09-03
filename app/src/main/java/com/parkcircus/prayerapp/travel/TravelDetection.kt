@@ -4,13 +4,14 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
+import androidx.core.content.edit
 import androidx.work.*
-import com.google.android.gms.location.LocationRequest
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import kotlinx.coroutines.tasks.await
 import java.util.concurrent.TimeUnit
 
+@Suppress("unused")
 object TravelDetection {
     private const val UNIQUE_WORK = "awkat-travel-displacement"
 
@@ -52,9 +53,11 @@ class TravelDisplacementWorker(
                 val previousLng = prefs.getFloat("travel_lng", Float.NaN).toDouble()
                 val movedKm = if (previousLat.isNaN() || previousLng.isNaN()) 0.0
                 else haversineKm(previousLat, previousLng, location.latitude, location.longitude)
-                prefs.edit().putFloat("travel_lat", location.latitude.toFloat())
-                    .putFloat("travel_lng", location.longitude.toFloat())
-                    .putFloat("travel_displacement_km", movedKm.toFloat()).apply()
+                prefs.edit {
+                    putFloat("travel_lat", location.latitude.toFloat())
+                    putFloat("travel_lng", location.longitude.toFloat())
+                    putFloat("travel_displacement_km", movedKm.toFloat())
+                }
             }
             Result.success()
         } catch (_: SecurityException) {

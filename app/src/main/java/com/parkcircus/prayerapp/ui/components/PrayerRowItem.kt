@@ -3,12 +3,6 @@ package com.parkcircus.prayerapp.ui.components
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.outlined.Notifications
@@ -30,6 +24,7 @@ import com.parkcircus.prayerapp.R
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalContext
 import com.parkcircus.prayerapp.feedback.HapticFeedback
+import com.parkcircus.prayerapp.ui.util.rememberBreathingScale
 import com.parkcircus.prayerapp.ui.util.rememberSystemPowerSaverEnabled
 
 @Suppress("unused")
@@ -47,15 +42,7 @@ fun PrayerRowItem(
     val isAlertActive = alertSetting?.enabled ?: false
     val formattedTime = SimpleDateFormat("hh:mm a", Locale.US).format(Date(prayer.timeMs))
     val powerSaverEnabled = rememberSystemPowerSaverEnabled()
-    val breathingScale by rememberInfiniteTransition(label = "prayer row breathing").animateFloat(
-        initialValue = 1f,
-        targetValue = 1.008f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1800, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "prayer row scale"
-    )
+    val breathingScale = rememberBreathingScale(!powerSaverEnabled)
 
     Card(
         modifier = modifier

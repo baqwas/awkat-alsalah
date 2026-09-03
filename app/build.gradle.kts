@@ -77,7 +77,7 @@ kotlin {
 
 dependencies {
     // Java Time Desugaring for older Android runtimes
-    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
+    coreLibraryDesugaring(libs.desugar.jdk.libs)
 
     // AndroidX & Lifecycle
     implementation(libs.androidx.core.ktx)

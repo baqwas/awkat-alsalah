@@ -6,7 +6,6 @@ import android.app.NotificationManager
 import android.app.Service
 import android.content.Intent
 import android.media.MediaPlayer
-import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import com.parkcircus.prayerapp.R
@@ -16,6 +15,7 @@ class AdhanForegroundService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val soundName = intent?.getStringExtra(EXTRA_SOUND) ?: "azan1"
+        @Suppress("DiscouragedApi")
         val resource = resources.getIdentifier(soundName, "raw", packageName)
         createChannel()
         startForeground(NOTIFICATION_ID, notification())
@@ -35,11 +35,9 @@ class AdhanForegroundService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     private fun createChannel() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            getSystemService(NotificationManager::class.java).createNotificationChannel(
-                NotificationChannel(CHANNEL, "Prayer audio", NotificationManager.IMPORTANCE_LOW)
-            )
-        }
+        getSystemService(NotificationManager::class.java).createNotificationChannel(
+            NotificationChannel(CHANNEL, "Prayer audio", NotificationManager.IMPORTANCE_LOW)
+        )
     }
 
     private fun notification(): Notification =

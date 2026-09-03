@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
+@Suppress("unused")
 object AwkatVisualTokens {
     val pageHorizontalPadding = 12.dp
     val sectionSpacing = 10.dp
@@ -45,7 +46,9 @@ object AwkatVisualTokens {
     fun shape(radius: androidx.compose.ui.unit.Dp = cardRadius) = RoundedCornerShape(radius)
 }
 
+@Suppress("unused")
 val SolarAmber = Color(0xFFFBBF24)
+@Suppress("unused")
 val SolarCoral = Color(0xFFF97316)
 
 @OptIn(ExperimentalMaterial3Api::class)

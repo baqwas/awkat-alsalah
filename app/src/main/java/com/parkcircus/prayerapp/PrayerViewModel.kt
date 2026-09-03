@@ -453,6 +453,7 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application),
     fun calendarFileIntent(context: Context, prayers: List<PrayerScheduleItem>) =
         PrayerCalendarExporter.createIcs(context, prayers)
 
+    @Suppress("DiscouragedApi")
     fun playAdhanSample(context: Context, soundKey: String) {
         try {
             mediaPlayer?.release()
