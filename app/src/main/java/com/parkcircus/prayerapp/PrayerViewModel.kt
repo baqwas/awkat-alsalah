@@ -21,7 +21,6 @@ import kotlinx.coroutines.launch
 import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.InetAddress
-import java.text.SimpleDateFormat
 import java.util.*
 import kotlin.math.*
 import com.parkcircus.prayerapp.ui.theme.AppThemeOption
@@ -194,7 +193,7 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application),
                 _ntpOffset.value = offset
                 prefs.edit().putLong("saved_ntp_offset", offset).apply()
                 _ntpStatus.value = "Synced"
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 _ntpStatus.value = "Local"
             }
         }
@@ -224,7 +223,7 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application),
             val serverMillis = (seconds - 2208988800L) * 1000L
             val roundTrip = t3 - t0
             (serverMillis + (roundTrip / 2)) - t3
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             null
         }
     }
@@ -444,9 +443,11 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application),
         PrayerScheduler.scheduleAlarms(context, prayers, soundPrefs, enabledMap)
     }
 
+    @Suppress("unused")
     fun calendarIntent(prayer: PrayerScheduleItem) =
         PrayerCalendarExporter.calendarIntent(prayer)
 
+    @Suppress("unused")
     fun calendarFileIntent(context: Context, prayers: List<PrayerScheduleItem>) =
         PrayerCalendarExporter.createIcs(context, prayers)
 
@@ -463,13 +464,12 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application),
                 mediaPlayer = MediaPlayer.create(context, resId)
                 mediaPlayer?.start()
             }
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             // Graceful fallback
         }
     }
 
     override fun onCleared() {
-        super.onCleared()
         stopMagnetometerCalibration()
         compassSensor.stop()
         batteryIntelligence.close()

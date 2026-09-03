@@ -3,8 +3,6 @@ package com.parkcircus.prayerapp.ui.screens
 import android.app.Activity
 import android.app.LocaleManager
 import android.os.Build
-import android.os.VibrationEffect
-import android.os.Vibrator
 import android.os.LocaleList
 import android.content.Context
 import android.content.res.Configuration
@@ -175,33 +173,6 @@ private fun getCurrentPrayerEvent(
     return candidate
 }
 
-private fun getActivePrayerProgress(
-    prayers: List<com.parkcircus.prayerapp.data.model.PrayerScheduleItem>,
-    now: Long
-): Pair<com.parkcircus.prayerapp.data.model.PrayerScheduleItem?, Float> {
-    if (prayers.isEmpty()) return null to 0f
-    val first = prayers.first()
-    if (now < first.timeMs) return null to 0f
-
-    for (index in prayers.indices) {
-        val current = prayers[index]
-        val next = prayers.getOrNull(index + 1)
-        if (now >= current.timeMs && (next == null || now < next.timeMs)) {
-            val range = if (next == null) 1L else (next.timeMs - current.timeMs).coerceAtLeast(1L)
-            val progress = ((now - current.timeMs).toFloat() / range.toFloat()).coerceIn(0f, 1f)
-            return current to progress
-        }
-    }
-
-    val last = prayers.last()
-    return last to 1f
-}
-
-private fun normalizedQiblaAngleDelta(bearing: Double): Double {
-    val normalized = ((bearing % 360.0) + 360.0) % 360.0
-    return kotlin.math.min(normalized, 360.0 - normalized)
-}
-
 @Composable
 private fun HomeCompassDial(
     bearing: Double,
@@ -304,7 +275,6 @@ private fun HomeCompassDial(
             val petalBase = 24.dp.toPx()
             for (i in 0 until 8) {
                 val angle = Math.toRadians((-90.0 + i * 45.0)).toFloat()
-                val leftAngle = angle - Math.toRadians(13.0).toFloat()
                 val rightAngle = angle + Math.toRadians(13.0).toFloat()
                 val path = androidx.compose.ui.graphics.Path().apply {
                     moveTo(center.x, center.y)
@@ -416,9 +386,7 @@ private fun HomePrayerRow(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     time: String,
     active: Boolean,
-    status: String,
-    accent: Color = Color(0xFF34D399),
-    tint: Color = Color(0xFF34D399)
+    status: String
 ) {
     val stateColor = when {
         active -> Color(0xFF34D399)
@@ -656,6 +624,7 @@ fun MainPrayerAppScreen(
     }
 
     Scaffold(
+        modifier = modifier,
         topBar = {
             Surface(
                 color = Color.Transparent,
@@ -1211,9 +1180,6 @@ fun MainPrayerAppScreen(
                         val countdownMinutes = remember(nextPrayer, currentTime) {
                             if (nextPrayer == null) 0L else ((nextPrayer.timeMs - currentTime) / 60000L).coerceAtLeast(0L)
                         }
-                        val countdownLabel = remember(countdownMinutes, nextPrayer) {
-                            if (nextPrayer == null) "Now" else formatCountdownDuration(countdownMinutes)
-                        }
                         val intervalProgress = remember(currentWindowPrayer, nextPrayer, currentTime) {
                             if (currentWindowPrayer == null || nextPrayer == null) 0f
                             else {
@@ -1361,8 +1327,6 @@ fun MainPrayerAppScreen(
                                     isPast -> stringResource(R.string.passed)
                                     else -> stringResource(R.string.label_upcoming)
                                 },
-                                accent = prayerEventColor(item.name),
-                                tint = prayerEventColor(item.name)
                             )
                         }
                     }

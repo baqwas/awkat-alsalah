@@ -1,6 +1,5 @@
 package com.parkcircus.prayerapp.ui.components
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -25,14 +24,15 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalContext
 import com.parkcircus.prayerapp.feedback.HapticFeedback
 
+@Suppress("unused")
 @Composable
 fun PrayerRowItem(
     prayer: PrayerScheduleItem,
+    modifier: Modifier = Modifier,
     isNext: Boolean = false,
     alertSetting: PrayerAlertSetting? = null,
     onToggleAlert: ((String, Boolean) -> Unit)? = null,
-    onClick: () -> Unit = {},
-    modifier: Modifier = Modifier
+    onClick: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val prayerKey = prayer.name.lowercase(Locale.ROOT)

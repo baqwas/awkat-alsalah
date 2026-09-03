@@ -15,6 +15,9 @@ import com.parkcircus.prayerapp.notification.AdhanForegroundService
 class PrayerNotificationReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action != null && intent.action != "com.parkcircus.prayerapp.ALARM_TRIGGER" &&
+            intent.action != Intent.ACTION_BOOT_COMPLETED
+        ) return
         val prayerName = intent.getStringExtra("prayer_name") ?: "Obligatory"
         val prayerIcon = intent.getStringExtra("prayer_icon") ?: "🕌"
         val soundKey = intent.getStringExtra("sound_key") ?: "makkah_adhan"
@@ -28,18 +31,16 @@ class PrayerNotificationReceiver : BroadcastReceiver() {
 
         val channelName = if (isPreReminder || isImsak) "Pre-Prayer & Fasting Reminders" else "Prayer Adhan Alerts ($soundKey)"
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(
-                channelId,
-                channelName,
-                NotificationManager.IMPORTANCE_HIGH
-            ).apply {
-                description = "High-importance alerts for daily prayers and devotional reminders"
-                enableVibration(shouldVibrate)
-                setShowBadge(true)
-            }
-            notificationManager.createNotificationChannel(channel)
+        val channel = NotificationChannel(
+            channelId,
+            channelName,
+            NotificationManager.IMPORTANCE_HIGH
+        ).apply {
+            description = "High-importance alerts for daily prayers and devotional reminders"
+            enableVibration(shouldVibrate)
+            setShowBadge(true)
         }
+        notificationManager.createNotificationChannel(channel)
 
         val clickIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
@@ -92,11 +93,7 @@ class PrayerNotificationReceiver : BroadcastReceiver() {
             }
             val serviceIntent = Intent(context, AdhanForegroundService::class.java)
                 .putExtra(AdhanForegroundService.EXTRA_SOUND, soundResource)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                ContextCompat.startForegroundService(context, serviceIntent)
-            } else {
-                context.startService(serviceIntent)
-            }
+            ContextCompat.startForegroundService(context, serviceIntent)
         }
     }
 }
