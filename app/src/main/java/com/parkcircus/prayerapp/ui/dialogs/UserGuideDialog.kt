@@ -5,7 +5,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -27,7 +27,7 @@ fun UserGuideDialog(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(Icons.Default.MenuBook, contentDescription = null, tint = Color(0xFF34D399), modifier = Modifier.size(22.dp))
+                Icon(Icons.AutoMirrored.Filled.MenuBook, contentDescription = null, tint = Color(0xFF34D399), modifier = Modifier.size(22.dp))
                 Spacer(Modifier.width(8.dp))
                 Text("Astronomical Fiqh Guide", fontWeight = FontWeight.Black, fontSize = 16.sp, color = Color.White)
             }

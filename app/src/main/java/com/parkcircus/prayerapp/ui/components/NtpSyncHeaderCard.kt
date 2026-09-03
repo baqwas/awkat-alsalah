@@ -22,13 +22,13 @@ import com.parkcircus.prayerapp.power.BatterySnapshot
 
 @Composable
 fun NtpSyncHeaderCard(
+    modifier: Modifier = Modifier,
     currentTimeMs: Long = System.currentTimeMillis(),
     gregorianDate: String = "",
     hijriDate: String = "",
     battery: BatterySnapshot = BatterySnapshot(),
     lowPowerEnabled: Boolean = false,
-    onBatteryClick: () -> Unit = {},
-    modifier: Modifier = Modifier
+    onBatteryClick: () -> Unit = {}
 ) {
     val timeFormatted = SimpleDateFormat("hh:mm:ss a", Locale.US).format(Date(currentTimeMs))
 

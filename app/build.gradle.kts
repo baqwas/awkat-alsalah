@@ -28,7 +28,7 @@ android {
     defaultConfig {
         applicationId = "com.parkcircus.prayerapp"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 37
         versionCode = vCode
         versionName = vName
 
@@ -94,15 +94,15 @@ dependencies {
     implementation(libs.androidx.compose.material.icons.extended)
 
     // OpenStreetMap for Android (osmdroid)
-    implementation("org.osmdroid:osmdroid-android:6.1.20")
+    implementation(libs.osmdroid.android)
 
     // Location & Sensors
-    implementation("com.google.android.gms:play-services-location:21.4.0")
-    implementation("androidx.work:work-runtime-ktx:2.10.1")
+    implementation(libs.play.services.location)
+    implementation(libs.androidx.work.runtime.ktx)
 
     // Coroutines
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.10.2")
+    implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.kotlinx.coroutines.play.services)
 
     // Testing
     testImplementation(libs.junit)
@@ -114,13 +114,12 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 
     // Standard Unit Testing
-    testImplementation("junit:junit:4.13.2")
-    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")
-    testImplementation("org.json:json:20260814")
+    testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.org.json)
 
     // Android / Compose Testing
-    androidTestImplementation("androidx.test.ext:junit:1.3.0")
-    androidTestImplementation("androidx.test.espresso:espresso-core:3.7.0")
-    androidTestImplementation(platform("androidx.compose:compose-bom:2026.08.00"))
-    androidTestImplementation("androidx.compose.ui:ui:1.12.0")
+    androidTestImplementation(libs.androidx.junit)
+    androidTestImplementation(libs.androidx.espresso.core)
+    androidTestImplementation(platform(libs.androidx.compose.bom))
+    androidTestImplementation(libs.androidx.compose.ui)
 }

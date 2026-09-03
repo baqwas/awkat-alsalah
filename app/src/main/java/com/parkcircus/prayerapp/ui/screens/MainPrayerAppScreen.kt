@@ -6,6 +6,12 @@ import android.os.Build
 import android.os.LocaleList
 import android.content.Context
 import android.content.res.Configuration
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -30,9 +36,11 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
+import androidx.core.content.edit
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -51,16 +59,16 @@ import com.parkcircus.prayerapp.ui.dialogs.*
 import com.parkcircus.prayerapp.ui.theme.AppThemeOption
 import com.parkcircus.prayerapp.ui.theme.AwkatTooltip
 import com.parkcircus.prayerapp.ui.theme.solarGradientPalette
+import com.parkcircus.prayerapp.ui.util.rememberSystemPowerSaverEnabled
 import com.parkcircus.prayerapp.feedback.HapticFeedback
 import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.Date
 
 private fun applySelectedLanguage(context: Context, tag: String) {
-    context.getSharedPreferences("awkat_alsalah_prefs", Context.MODE_PRIVATE)
-        .edit()
-        .putString("selected_language_tag", tag)
-        .apply()
+    context.getSharedPreferences("awkat_alsalah_prefs", Context.MODE_PRIVATE).edit {
+        putString("selected_language_tag", tag)
+    }
 
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
         context.getSystemService(LocaleManager::class.java)?.applicationLocales =
@@ -388,6 +396,16 @@ private fun HomePrayerRow(
     active: Boolean,
     status: String
 ) {
+    val powerSaverEnabled = rememberSystemPowerSaverEnabled()
+    val breathingScale by rememberInfiniteTransition(label = "home prayer row breathing").animateFloat(
+        initialValue = 1f,
+        targetValue = 1.008f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1800, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "home prayer row scale"
+    )
     val stateColor = when {
         active -> Color(0xFF34D399)
         status.equals(stringResource(R.string.passed), ignoreCase = true) -> Color(0xFFB0B8C4)
@@ -398,6 +416,12 @@ private fun HomePrayerRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .graphicsLayer {
+                if (!powerSaverEnabled) {
+                    scaleX = breathingScale
+                    scaleY = breathingScale
+                }
+            }
             .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
@@ -556,9 +580,6 @@ fun MainPrayerAppScreen(
     }
     val nextPrayerInfo = remember(prayers, currentTime) {
         getPrayerTimelineItems(prayers).firstOrNull { it.timeMs > currentTime } ?: getPrayerTimelineItems(prayers).lastOrNull()
-    }
-    val activePrayerItem = remember(prayers, currentTime) {
-        getCurrentPrayerEvent(prayers, currentTime)
     }
     val nextPrayerCountdown = remember(nextPrayerInfo, currentTime) {
         val target = nextPrayerInfo?.timeMs ?: currentTime
@@ -1021,7 +1042,7 @@ fun MainPrayerAppScreen(
                                 Surface(
                                     color = Color(0xFF0E3A33),
                                     shape = RoundedCornerShape(12.dp),
-                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF2DD4BF).copy(alpha = 0.35f))
+                                    border = BorderStroke(1.dp, Color(0xFF2DD4BF).copy(alpha = 0.35f))
                                 ) {
                                     Row(
                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
@@ -1126,7 +1147,7 @@ fun MainPrayerAppScreen(
                                 )
                             }
                             Text(
-                                text = "${CalculationMethod.fromId(calcMethod).displayName}",
+                                text = CalculationMethod.fromId(calcMethod).displayName,
                                 color = Color(0xFF7EE7D1),
                                 fontSize = 9.sp,
                                 fontWeight = FontWeight.SemiBold,
@@ -1176,9 +1197,6 @@ fun MainPrayerAppScreen(
                         val nextPrayer = prayerTimeline.firstOrNull { it.timeMs > currentTime } ?: prayerTimeline.lastOrNull()
                         val currentWindowPrayer = remember(prayerTimeline, nextPrayer, currentTime) {
                             prayerTimeline.lastOrNull { it.timeMs < (nextPrayer?.timeMs ?: currentTime) }
-                        }
-                        val countdownMinutes = remember(nextPrayer, currentTime) {
-                            if (nextPrayer == null) 0L else ((nextPrayer.timeMs - currentTime) / 60000L).coerceAtLeast(0L)
                         }
                         val intervalProgress = remember(currentWindowPrayer, nextPrayer, currentTime) {
                             if (currentWindowPrayer == null || nextPrayer == null) 0f

@@ -3,6 +3,12 @@ package com.parkcircus.prayerapp.ui.components
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.outlined.Notifications
@@ -10,6 +16,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -23,6 +30,7 @@ import com.parkcircus.prayerapp.R
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalContext
 import com.parkcircus.prayerapp.feedback.HapticFeedback
+import com.parkcircus.prayerapp.ui.util.rememberSystemPowerSaverEnabled
 
 @Suppress("unused")
 @Composable
@@ -38,10 +46,26 @@ fun PrayerRowItem(
     val prayerKey = prayer.name.lowercase(Locale.ROOT)
     val isAlertActive = alertSetting?.enabled ?: false
     val formattedTime = SimpleDateFormat("hh:mm a", Locale.US).format(Date(prayer.timeMs))
+    val powerSaverEnabled = rememberSystemPowerSaverEnabled()
+    val breathingScale by rememberInfiniteTransition(label = "prayer row breathing").animateFloat(
+        initialValue = 1f,
+        targetValue = 1.008f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1800, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "prayer row scale"
+    )
 
     Card(
         modifier = modifier
             .fillMaxWidth()
+            .graphicsLayer {
+                if (!powerSaverEnabled) {
+                    scaleX = breathingScale
+                    scaleY = breathingScale
+                }
+            }
             .clickable {
                 HapticFeedback.click(context)
                 onClick()

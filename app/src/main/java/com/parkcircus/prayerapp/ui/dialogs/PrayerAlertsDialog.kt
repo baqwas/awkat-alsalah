@@ -87,7 +87,13 @@ fun PrayerAlertsDialog(
                 HorizontalDivider(color = Color(0x1FFFFFFF), thickness = 1.dp)
 
                 listOf("fajr", "dhuhr", "asr", "maghrib", "isha").forEach { prayerId ->
-                    val setting = alerts[prayerId] ?: PrayerAlertSetting(prayerId, prayerId.capitalize(Locale.US), "🕌", true, "makkah_adhan")
+                    val setting = alerts[prayerId] ?: PrayerAlertSetting(
+                        prayerId,
+                        prayerId.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.US) else it.toString() },
+                        "🕌",
+                        true,
+                        "makkah_adhan"
+                    )
                     var expandedDropdown by remember { mutableStateOf(false) }
 
                     Card(

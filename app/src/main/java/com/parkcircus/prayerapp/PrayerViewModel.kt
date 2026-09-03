@@ -9,6 +9,7 @@ import android.hardware.SensorManager
 import android.media.MediaPlayer
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.core.content.edit
 import com.parkcircus.prayerapp.core.HijriCalendarEngine
 import com.parkcircus.prayerapp.data.model.*
 import com.parkcircus.prayerapp.data.ThemePreferences
@@ -23,6 +24,7 @@ import java.net.DatagramSocket
 import java.net.InetAddress
 import java.util.*
 import kotlin.math.*
+import kotlin.time.Duration.Companion.milliseconds
 import com.parkcircus.prayerapp.ui.theme.AppThemeOption
 import com.parkcircus.prayerapp.sensor.CompassSensor
 import com.parkcircus.prayerapp.sensor.CompassReading
@@ -165,19 +167,19 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application),
         viewModelScope.launch {
             while (true) {
                 _currentTime.value = System.currentTimeMillis() + _ntpOffset.value
-                delay(if (_batterySaver.value) 60_000L else 1_000L)
+                delay((if (_batterySaver.value) 60_000L else 1_000L).milliseconds)
             }
         }
     }
 
     fun setBatterySaver(enabled: Boolean) {
         _batterySaver.value = enabled
-        prefs.edit().putBoolean("battery_saver", enabled).apply()
+        prefs.edit { putBoolean("battery_saver", enabled) }
     }
 
     fun setAutoDisableBatterySaverOnCharging(enabled: Boolean) {
         _autoDisableBatterySaver.value = enabled
-        prefs.edit().putBoolean("auto_disable_battery_saver_on_charging", enabled).apply()
+        prefs.edit { putBoolean("auto_disable_battery_saver_on_charging", enabled) }
     }
 
     fun setAppTheme(theme: AppThemeOption) {
@@ -191,7 +193,7 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application),
             try {
                 val offset = fetchNtpOffset("time.google.com") ?: fetchNtpOffset("pool.ntp.org") ?: 0L
                 _ntpOffset.value = offset
-                prefs.edit().putLong("saved_ntp_offset", offset).apply()
+                prefs.edit { putLong("saved_ntp_offset", offset) }
                 _ntpStatus.value = "Synced"
             } catch (_: Exception) {
                 _ntpStatus.value = "Local"
@@ -238,20 +240,20 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application),
         _placeName.value = name
         compassSensor.setLocation(lat, lng)
         HapticFeedback.success(getApplication())
-        prefs.edit()
-            .putFloat("saved_lat", lat.toFloat())
-            .putFloat("saved_lng", lng.toFloat())
-            .putString("saved_place_name", name)
-            .apply()
+        prefs.edit {
+            putFloat("saved_lat", lat.toFloat())
+            putFloat("saved_lng", lng.toFloat())
+            putString("saved_place_name", name)
+        }
     }
 
     fun updateCalculationParameters(methodId: Int, madhabId: Int) {
         _calcMethod.value = methodId
         _asrMadhab.value = madhabId
-        prefs.edit()
-            .putInt("saved_calc_method", methodId)
-            .putInt("saved_asr_madhab", madhabId)
-            .apply()
+        prefs.edit {
+            putInt("saved_calc_method", methodId)
+            putInt("saved_asr_madhab", madhabId)
+        }
     }
 
     fun togglePrayerAlert(prayerId: String, enabled: Boolean) {
@@ -259,7 +261,7 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application),
         current[prayerId]?.let {
             current[prayerId] = it.copy(enabled = enabled)
             _prayerAlerts.value = current
-            prefs.edit().putBoolean("alert_$prayerId", enabled).apply()
+            prefs.edit { putBoolean("alert_$prayerId", enabled) }
         }
     }
 
@@ -268,7 +270,7 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application),
         current[prayerId]?.let {
             current[prayerId] = it.copy(sound = sound)
             _prayerAlerts.value = current
-            prefs.edit().putString("sound_$prayerId", sound).apply()
+            prefs.edit { putString("sound_$prayerId", sound) }
         }
     }
 
@@ -277,7 +279,7 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application),
         current.keys.forEach { key ->
             current[key]?.let {
                 current[key] = it.copy(enabled = enabled)
-                prefs.edit().putBoolean("alert_$key", enabled).apply()
+                prefs.edit { putBoolean("alert_$key", enabled) }
             }
         }
         _prayerAlerts.value = current
