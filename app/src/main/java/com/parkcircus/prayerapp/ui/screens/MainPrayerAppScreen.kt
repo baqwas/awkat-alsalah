@@ -13,10 +13,12 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -120,38 +122,79 @@ private fun formatCountdownDuration(totalMinutes: Long): String {
 }
 
 @Composable
-private fun RowScope.ToolbarActionButton(
-    label: String,
+private fun ToolbarIconButton(
+    index: Int,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
+    contentDescription: String,
     tint: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Box(modifier = modifier.size(42.dp)) {
+        Surface(
+            modifier = Modifier
+                .fillMaxSize()
+                .clickable(onClick = onClick),
+            color = tint.copy(alpha = 0.10f),
+            shape = RoundedCornerShape(9.dp),
+            border = BorderStroke(1.dp, tint.copy(alpha = 0.55f))
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = contentDescription,
+                    tint = tint,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        }
+        Text(
+            text = index.toString(),
+            color = Color.White,
+            fontSize = 7.sp,
+            fontWeight = FontWeight.Black,
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .background(Color(0xFF0F172A), CircleShape)
+                .padding(horizontal = 3.dp, vertical = 1.dp)
+        )
+    }
+}
+
+@Composable
+private fun ToolbarSolarButton(
+    index: Int,
+    text: String,
     onClick: () -> Unit
 ) {
-    AwkatTooltip(label.replace('\n', ' '), modifier = Modifier.weight(1f)) {
+    Box {
         Surface(
             modifier = Modifier
                 .height(42.dp)
                 .clickable(onClick = onClick),
-            color = tint.copy(alpha = 0.12f),
+            color = Color(0xFF17191D),
             shape = RoundedCornerShape(9.dp),
-            border = BorderStroke(1.dp, tint.copy(alpha = 0.55f))
+            border = BorderStroke(1.dp, Color(0xFFF59E0B))
         ) {
-            Column(
-                modifier = Modifier.padding(horizontal = 3.dp, vertical = 4.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
-            ) {
-                Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(16.dp))
-                Text(
-                    text = label,
-                    color = Color(0xFFDCEBFA),
-                    fontSize = 8.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 2,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                    lineHeight = 9.sp
-                )
-            }
+            Text(
+                text = text,
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 11.dp),
+                color = Color(0xFFFFF1D0),
+                fontSize = 12.sp,
+                fontFamily = FontFamily.Monospace,
+                fontWeight = FontWeight.Bold
+            )
         }
+        Text(
+            text = index.toString(),
+            color = Color.White,
+            fontSize = 7.sp,
+            fontWeight = FontWeight.Black,
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .background(Color(0xFF0F172A), CircleShape)
+                .padding(horizontal = 3.dp, vertical = 1.dp)
+        )
     }
 }
 
@@ -588,14 +631,16 @@ fun MainPrayerAppScreen(
     }
 
     val navItems = listOf(
-        BottomNavItem("Hub", stringResource(R.string.nav_hub), Icons.Default.Home),
-        BottomNavItem("Travel", stringResource(R.string.nav_travel), Icons.Default.Flight),
-        BottomNavItem("Alerts", stringResource(R.string.nav_alerts), Icons.Default.Notifications),
-        BottomNavItem("Map", stringResource(R.string.nav_map), Icons.Default.Map),
-        BottomNavItem("Range", stringResource(R.string.nav_range), Icons.Default.DateRange),
-        BottomNavItem("Params", stringResource(R.string.nav_params), Icons.Default.Settings),
-        BottomNavItem("About", stringResource(R.string.nav_about), Icons.Default.Info),
-        BottomNavItem("JNI", stringResource(R.string.nav_jni), Icons.Default.Code)
+        BottomNavItem("Hub", "HUB", Icons.Default.Home),
+        BottomNavItem("Quran", "QURAN", Icons.AutoMirrored.Filled.MenuBook),
+        BottomNavItem("Halal", "HALAL", Icons.Default.LocationOn),
+        BottomNavItem("Sync", "SYNC", Icons.Default.Sync),
+        BottomNavItem("Astro", "ASTRO", Icons.Default.WbSunny),
+        BottomNavItem("Travel", "TRIP", Icons.Default.Flight),
+        BottomNavItem("Alerts", "BELL", Icons.Default.Notifications),
+        BottomNavItem("Params", "CFG", Icons.Default.Settings),
+        BottomNavItem("About", "INFO", Icons.Default.Info),
+        BottomNavItem("JNI", "JNI", Icons.Default.Code)
     )
 
     fun selectNavigation(key: String) {
@@ -603,6 +648,13 @@ fun MainPrayerAppScreen(
         when (key) {
             "Travel" -> {
                 showTravelScreen = true
+            }
+            "Astro" -> {
+                showSolarDialog = true
+                selectedNav = "Hub"
+            }
+            "Quran", "Halal", "Sync" -> {
+                selectedNav = "Hub"
             }
             "Alerts" -> {
                 showAlertsDialog = true
@@ -634,93 +686,96 @@ fun MainPrayerAppScreen(
         modifier = modifier,
         topBar = {
             Surface(
-                color = Color.Transparent,
+                color = Color(0xFF07111F),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column(
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(MaterialTheme.colorScheme.surface)
-                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(7.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(7.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(30.dp)
-                                    .background(Color(0xFF063B35), CircleShape)
-                                    .border(1.dp, Color(0xFF00D6A3), CircleShape),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    Icons.Default.NightsStay,
-                                    contentDescription = "Moon phase",
-                                    tint = Color(0xFF7AF7C3),
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                            Text(
-                                text = "AwkatAlsalah",
-                                fontWeight = FontWeight.Black,
-                                fontSize = 18.sp,
-                                color = Color(0xFFEEFBFF),
-                                fontFamily = FontFamily.Monospace
-                            )
-                            Surface(
-                                modifier = Modifier.clickable { showSolarDialog = true },
-                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
-                                shape = RoundedCornerShape(999.dp)
-                            ) {
-                                Text(
-                                    text = "${solarSnapshot.phase.icon} ${solarSnapshot.phase.shortLabel}",
-                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
-                                    color = MaterialTheme.colorScheme.primary,
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
+                    ToolbarIconButton(
+                        index = 1,
+                        icon = Icons.Default.NotificationsActive,
+                        contentDescription = stringResource(R.string.toolbar_audio_dnd),
+                        tint = Color(0xFFFFC857),
+                        onClick = { showAlertsDialog = true }
+                    )
+                    ToolbarIconButton(
+                        index = 2,
+                        icon = Icons.Default.Flight,
+                        contentDescription = stringResource(R.string.toolbar_travel_intelligence),
+                        tint = Color(0xFF67E8F9),
+                        onClick = {
+                            showTravelScreen = true
+                            selectedNav = "Travel"
                         }
-                    }
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(5.dp)
-                    ) {
-                        ToolbarActionButton(
-                            label = stringResource(R.string.toolbar_audio_dnd),
-                            icon = Icons.Default.NotificationsActive,
-                            tint = Color(0xFFFFC857),
-                            onClick = { showAlertsDialog = true }
-                        )
-                        ToolbarActionButton(
-                            label = stringResource(R.string.toolbar_travel_intelligence),
-                            icon = Icons.Default.Flight,
-                            tint = Color(0xFF67E8F9),
-                            onClick = {
-                                showTravelScreen = true
-                                selectedNav = "Travel"
-                            }
-                        )
-                        ToolbarActionButton(
-                            label = stringResource(R.string.toolbar_widgets),
-                            icon = Icons.Default.Widgets,
-                            tint = Color(0xFF7DD3FC),
-                            onClick = { showTabulationDialog = true }
-                        )
-                        ToolbarActionButton(
-                            label = stringResource(R.string.language),
-                            icon = Icons.Default.Language,
-                            tint = Color(0xFFE9D5FF),
-                            onClick = { showLanguageDialog = true }
-                        )
-                    }
+                    )
+                    ToolbarIconButton(
+                        index = 3,
+                        icon = Icons.Default.Sync,
+                        contentDescription = "Sync",
+                        tint = Color(0xFF34D399),
+                        onClick = { viewModel.syncNtpTime() }
+                    )
+                    ToolbarSolarButton(
+                        index = 4,
+                        text = "${solarSnapshot.phase.icon} ${solarSnapshot.phase.shortLabel} " +
+                            "${(solarSnapshot.cycleProgress * 100f).toInt()}%",
+                        onClick = { showSolarDialog = true }
+                    )
+                    ToolbarIconButton(
+                        index = 5,
+                        icon = Icons.AutoMirrored.Filled.MenuBook,
+                        contentDescription = "Quran",
+                        tint = Color(0xFF34D399),
+                        onClick = { selectedNav = "Hub" }
+                    )
+                    ToolbarIconButton(
+                        index = 6,
+                        icon = Icons.Default.LocationOn,
+                        contentDescription = stringResource(R.string.nav_map),
+                        tint = Color(0xFF22D3EE),
+                        onClick = { showMapScreen = true }
+                    )
+                    ToolbarIconButton(
+                        index = 7,
+                        icon = Icons.Default.CalendarMonth,
+                        contentDescription = stringResource(R.string.nav_range),
+                        tint = Color(0xFF60A5FA),
+                        onClick = { showTabulationDialog = true }
+                    )
+                    ToolbarIconButton(
+                        index = 8,
+                        icon = Icons.Default.WbSunny,
+                        contentDescription = "Astro",
+                        tint = Color(0xFFFBBF24),
+                        onClick = { showSolarDialog = true }
+                    )
+                    ToolbarIconButton(
+                        index = 9,
+                        icon = Icons.Default.Backup,
+                        contentDescription = "Backup and restore",
+                        tint = Color(0xFFA7F3D0),
+                        onClick = { showAboutDialog = true }
+                    )
+                    ToolbarIconButton(
+                        index = 10,
+                        icon = Icons.Default.Palette,
+                        contentDescription = "Theme switcher",
+                        tint = Color(0xFFF0ABFC),
+                        onClick = { showCalculationDialog = true }
+                    )
+                    ToolbarIconButton(
+                        index = 11,
+                        icon = Icons.Default.Language,
+                        contentDescription = stringResource(R.string.language),
+                        tint = Color(0xFFE9D5FF),
+                        onClick = { showLanguageDialog = true }
+                    )
                 }
             }
         },
@@ -740,16 +795,15 @@ fun MainPrayerAppScreen(
                     navItems.forEach { item ->
                         val selected = item.key == selectedNav
                         AwkatTooltip(item.label, modifier = Modifier.weight(1f)) {
-                            Column(
+                            Box(
                                 modifier = Modifier
                                     .clickable { selectNavigation(item.key) }
-                                    .padding(top = 2.dp, bottom = 0.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(3.dp)
+                                    .padding(vertical = 3.dp),
+                                contentAlignment = Alignment.Center
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .size(28.dp)
+                                        .size(36.dp)
                                         .background(
                                             if (selected) Color(0xFF0D3B32) else Color.Transparent,
                                             CircleShape
@@ -760,17 +814,9 @@ fun MainPrayerAppScreen(
                                         imageVector = item.icon,
                                         contentDescription = item.label,
                                         tint = if (selected) Color.White else Color(0xFF8FB5FF),
-                                        modifier = Modifier.size(18.dp)
+                                        modifier = Modifier.size(22.dp)
                                     )
                                 }
-                                Text(
-                                    text = item.label.uppercase(),
-                                    color = if (selected) Color.White else Color(0xFF9FB4D0),
-                                    fontSize = 8.sp,
-                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                                    letterSpacing = 0.4.sp,
-                                    maxLines = 1
-                                )
                             }
                         }
                     }

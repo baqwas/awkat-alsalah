@@ -1,0 +1,23 @@
+<resources>
+    <item name="action_audio_alerts" type="id" />
+    <item name="action_travel_qasr" type="id" />
+    <item name="action_live_activity" type="id" />
+    <item name="action_diurnal_solar" type="id" />
+    <item name="action_quran_reader" type="id" />
+    <item name="action_nearby_places" type="id" />
+    <item name="action_calendar_sync" type="id" />
+    <item name="action_astronomical_qibla" type="id" />
+    <item name="action_backup_restore" type="id" />
+    <item name="action_theme_switcher" type="id" />
+    <item name="action_language_select" type="id" />
+    <item name="nav_hub" type="id" />
+    <item name="nav_quran" type="id" />
+    <item name="nav_places" type="id" />
+    <item name="nav_calendar" type="id" />
+    <item name="nav_astro" type="id" />
+    <item name="nav_travel" type="id" />
+    <item name="nav_alerts" type="id" />
+    <item name="nav_params" type="id" />
+    <item name="nav_about" type="id" />
+    <item name="nav_jni" type="id" />
+</resources>

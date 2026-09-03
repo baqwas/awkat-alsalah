@@ -2,12 +2,13 @@ package com.parkcircus.prayerapp.ui.dialogs
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -20,6 +21,7 @@ import androidx.compose.ui.unit.sp
 fun UserGuideDialog(
     onDismiss: () -> Unit
 ) {
+    var selectedTab by remember { mutableIntStateOf(0) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
@@ -33,13 +35,19 @@ fun UserGuideDialog(
             }
         },
         text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 480.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                PrimaryTabRow(selectedTabIndex = selectedTab) {
+                    Tab(selected = selectedTab == 0, onClick = { selectedTab = 0 }, text = { Text("Guide") })
+                    Tab(selected = selectedTab == 1, onClick = { selectedTab = 1 }, text = { Text("JNI XML") })
+                }
+                if (selectedTab == 0) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 430.dp)
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
                 Text("1. Fajr (Subh Sadiq)", fontWeight = FontWeight.Bold, color = Color(0xFF34D399), fontSize = 13.sp)
                 Text("Astronomical dawn begins when the sun center is 18.0° to 19.5° below the eastern horizon. True dawn spreads horizontally across the skyline.", fontSize = 11.sp, color = Color.LightGray)
 
@@ -57,6 +65,58 @@ fun UserGuideDialog(
 
                 Text("6. Isha (Twilight Fade)", fontWeight = FontWeight.Bold, color = Color(0xFF34D399), fontSize = 13.sp)
                 Text("Disappearance of red twilight (Shafaq Ahmar, ~15°-17.5°) or white twilight (Shafaq Abyad, 18.0°). In Umm Al-Qura it is fixed at 90 minutes post-Maghrib.", fontSize = 11.sp, color = Color.LightGray)
+                    }
+                } else {
+                    SelectionContainer {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 430.dp)
+                                .verticalScroll(rememberScrollState())
+                                .padding(top = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text("Copyable Android Studio menu reference", color = Color(0xFFA7F3D0), fontSize = 11.sp)
+                            Text(
+                                """<!-- menu_top_toolbar.xml -->
+<menu>
+    <item android:id="@+id/action_audio_alerts" />
+    <item android:id="@+id/action_travel_qasr" />
+    <item android:id="@+id/action_live_activity" />
+    <item android:id="@+id/action_diurnal_solar" />
+    <item android:id="@+id/action_quran_reader" />
+    <item android:id="@+id/action_nearby_places" />
+    <item android:id="@+id/action_calendar_sync" />
+    <item android:id="@+id/action_astronomical_qibla" />
+    <item android:id="@+id/action_backup_restore" />
+    <item android:id="@+id/action_theme_switcher" />
+    <item android:id="@+id/action_language_select" />
+</menu>""",
+                                color = Color.LightGray,
+                                fontSize = 10.sp,
+                                fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace
+                            )
+                            Text(
+                                """<!-- menu_bottom_navigation.xml -->
+<menu>
+    <item android:id="@+id/nav_hub" />
+    <item android:id="@+id/nav_quran" />
+    <item android:id="@+id/nav_places" />
+    <item android:id="@+id/nav_calendar" />
+    <item android:id="@+id/nav_astro" />
+    <item android:id="@+id/nav_travel" />
+    <item android:id="@+id/nav_alerts" />
+    <item android:id="@+id/nav_params" />
+    <item android:id="@+id/nav_about" />
+    <item android:id="@+id/nav_jni" />
+</menu>""",
+                                color = Color.LightGray,
+                                fontSize = 10.sp,
+                                fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace
+                            )
+                        }
+                    }
+                }
             }
         },
         confirmButton = {
