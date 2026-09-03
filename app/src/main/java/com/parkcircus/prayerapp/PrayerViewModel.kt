@@ -25,6 +25,13 @@ import java.text.SimpleDateFormat
 import java.util.*
 import kotlin.math.*
 import com.parkcircus.prayerapp.ui.theme.AppThemeOption
+import com.parkcircus.prayerapp.sensor.CompassSensor
+import com.parkcircus.prayerapp.sensor.CompassReading
+import com.parkcircus.prayerapp.travel.TravelDetection
+import com.parkcircus.prayerapp.calendar.PrayerCalendarExporter
+import com.parkcircus.prayerapp.power.BatteryIntelligence
+import com.parkcircus.prayerapp.power.BatterySnapshot
+import com.parkcircus.prayerapp.feedback.HapticFeedback
 
 class PrayerViewModel(application: Application) : AndroidViewModel(application), SensorEventListener {
 
@@ -42,6 +49,12 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application),
 
     private val _batterySaver = MutableStateFlow(prefs.getBoolean("battery_saver", false))
     val batterySaver: StateFlow<Boolean> = _batterySaver.asStateFlow()
+    private val batteryIntelligence = BatteryIntelligence(application)
+    val batterySnapshot: StateFlow<BatterySnapshot> = batteryIntelligence.snapshot
+    private val _autoDisableBatterySaver = MutableStateFlow(
+        prefs.getBoolean("auto_disable_battery_saver_on_charging", true)
+    )
+    val autoDisableBatterySaverOnCharging: StateFlow<Boolean> = _autoDisableBatterySaver.asStateFlow()
 
     private val _appTheme = MutableStateFlow(
         ThemePreferences.read(application)
@@ -71,6 +84,8 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application),
     private val sensorManager = application.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
     private val magSensor = sensorManager?.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD)
     private val accelSensor = sensorManager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+    private val compassSensor = CompassSensor(application)
+    val compassReading: StateFlow<CompassReading?> = compassSensor.reading
 
     private val _rawMagX = MutableStateFlow(0f)
     val rawMagX: StateFlow<Float> = _rawMagX.asStateFlow()
@@ -94,6 +109,9 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application),
         loadSavedAlerts()
         startClockTicker()
         syncNtpTime()
+        compassSensor.setLocation(_latitude.value, _longitude.value)
+        compassSensor.start()
+        TravelDetection.schedule(application)
     }
 
     private fun loadSavedAlerts() {
@@ -158,6 +176,11 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application),
         prefs.edit().putBoolean("battery_saver", enabled).apply()
     }
 
+    fun setAutoDisableBatterySaverOnCharging(enabled: Boolean) {
+        _autoDisableBatterySaver.value = enabled
+        prefs.edit().putBoolean("auto_disable_battery_saver_on_charging", enabled).apply()
+    }
+
     fun setAppTheme(theme: AppThemeOption) {
         _appTheme.value = theme
         ThemePreferences.write(getApplication(), theme)
@@ -214,6 +237,8 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application),
         _latitude.value = lat
         _longitude.value = lng
         _placeName.value = name
+        compassSensor.setLocation(lat, lng)
+        HapticFeedback.success(getApplication())
         prefs.edit()
             .putFloat("saved_lat", lat.toFloat())
             .putFloat("saved_lng", lng.toFloat())
@@ -419,6 +444,12 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application),
         PrayerScheduler.scheduleAlarms(context, prayers, soundPrefs, enabledMap)
     }
 
+    fun calendarIntent(prayer: PrayerScheduleItem) =
+        PrayerCalendarExporter.calendarIntent(prayer)
+
+    fun calendarFileIntent(context: Context, prayers: List<PrayerScheduleItem>) =
+        PrayerCalendarExporter.createIcs(context, prayers)
+
     fun playAdhanSample(context: Context, soundKey: String) {
         try {
             mediaPlayer?.release()
@@ -440,6 +471,8 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application),
     override fun onCleared() {
         super.onCleared()
         stopMagnetometerCalibration()
+        compassSensor.stop()
+        batteryIntelligence.close()
         mediaPlayer?.release()
         mediaPlayer = null
     }

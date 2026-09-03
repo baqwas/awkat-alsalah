@@ -53,6 +53,7 @@ import com.parkcircus.prayerapp.ui.dialogs.*
 import com.parkcircus.prayerapp.ui.theme.AppThemeOption
 import com.parkcircus.prayerapp.ui.theme.AwkatTooltip
 import com.parkcircus.prayerapp.ui.theme.solarGradientPalette
+import com.parkcircus.prayerapp.feedback.HapticFeedback
 import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.Date
@@ -514,6 +515,8 @@ fun MainPrayerAppScreen(
     val asrMadhab by viewModel.asrMadhab.collectAsState()
     val prayerAlerts by viewModel.prayerAlerts.collectAsState()
     val batterySaver by viewModel.batterySaver.collectAsState()
+    val batterySnapshot by viewModel.batterySnapshot.collectAsState()
+    val autoDisableBatterySaver by viewModel.autoDisableBatterySaverOnCharging.collectAsState()
     val appTheme by viewModel.appTheme.collectAsState()
 
     var selectedNav by remember { mutableStateOf("Hub") }
@@ -528,6 +531,7 @@ fun MainPrayerAppScreen(
     var showTravelScreen by remember { mutableStateOf(false) }
     var showLanguageDialog by remember { mutableStateOf(false) }
     var showSolarDialog by remember { mutableStateOf(false) }
+    var showPowerDialog by remember { mutableStateOf(false) }
     var use24Hour by remember { mutableStateOf(true) }
     var useMiles by remember { mutableStateOf(false) }
     var selectedLanguageTag by remember {
@@ -572,8 +576,12 @@ fun MainPrayerAppScreen(
     val qiblaInfo = remember(lat, lng) {
         viewModel.calculateQiblaCompass(lat, lng)
     }
-    val qiblaDelta = remember(qiblaInfo.bearing) {
-        normalizedQiblaAngleDelta(qiblaInfo.bearing)
+    val compassReading by viewModel.compassReading.collectAsState()
+    val qiblaOffset = remember(qiblaInfo.bearing, compassReading?.trueAzimuth) {
+        ((qiblaInfo.bearing - (compassReading?.trueAzimuth ?: 0f) + 540.0) % 360.0) - 180.0
+    }
+    val qiblaDelta = remember(qiblaOffset) {
+        kotlin.math.abs(qiblaOffset)
     }
     val qiblaAligned = remember(qiblaDelta) {
         qiblaDelta <= 5.0
@@ -589,23 +597,17 @@ fun MainPrayerAppScreen(
         val diff = (target - currentTime).coerceAtLeast(0L)
         formatCountdownDuration(diff / 60000L)
     }
-    val vibrator = context.getSystemService(Vibrator::class.java)
     var wasAligned by remember { mutableStateOf(false) }
+
+    LaunchedEffect(batterySnapshot.isCharging, autoDisableBatterySaver) {
+        if (batterySnapshot.isCharging && autoDisableBatterySaver && batterySaver) {
+            viewModel.setBatterySaver(false)
+        }
+    }
 
     LaunchedEffect(qiblaAligned) {
         if (qiblaAligned && !wasAligned) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                vibrator?.vibrate(
-                    VibrationEffect.createWaveform(
-                        longArrayOf(0L, 45L, 55L, 95L),
-                        intArrayOf(0, VibrationEffect.DEFAULT_AMPLITUDE, 0, VibrationEffect.DEFAULT_AMPLITUDE),
-                        -1
-                    )
-                )
-            } else {
-                @Suppress("DEPRECATION")
-                vibrator?.vibrate(longArrayOf(0L, 45L, 55L, 95L), -1)
-            }
+            HapticFeedback.click(context)
         }
         wasAligned = qiblaAligned
     }
@@ -989,6 +991,9 @@ fun MainPrayerAppScreen(
                     currentTimeMs = currentTime,
                     gregorianDate = gregorianDate,
                     hijriDate = hijriDate,
+                    battery = batterySnapshot,
+                    lowPowerEnabled = batterySaver,
+                    onBatteryClick = { showPowerDialog = true },
                     modifier = Modifier.fillMaxWidth()
                 )
                 Surface(
@@ -1505,7 +1510,7 @@ fun MainPrayerAppScreen(
                             contentAlignment = Alignment.Center
                         ) {
                             HomeCompassDial(
-                                bearing = qiblaInfo.bearing,
+                                bearing = qiblaOffset,
                                 isAligned = qiblaAligned,
                                 modifier = Modifier.size(214.dp)
                             )
@@ -1611,6 +1616,21 @@ fun MainPrayerAppScreen(
                 viewModel.scheduleNotifications(context, prayers)
                 showAlertsDialog = false
             }
+        )
+    }
+
+    if (showPowerDialog) {
+        PowerIntelligenceDialog(
+            snapshot = batterySnapshot,
+            lowPowerEnabled = batterySaver,
+            autoDisableOnCharging = autoDisableBatterySaver,
+            onLowPowerChanged = viewModel::setBatterySaver,
+            onAutoDisableChanged = viewModel::setAutoDisableBatterySaverOnCharging,
+            onCalculationParameters = {
+                showPowerDialog = false
+                showCalculationDialog = true
+            },
+            onDismiss = { showPowerDialog = false }
         )
     }
 

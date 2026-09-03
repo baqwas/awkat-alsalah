@@ -98,9 +98,11 @@ dependencies {
 
     // Location & Sensors
     implementation("com.google.android.gms:play-services-location:21.4.0")
+    implementation("androidx.work:work-runtime-ktx:2.10.1")
 
     // Coroutines
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.10.2")
 
     // Testing
     testImplementation(libs.junit)

@@ -8,7 +8,9 @@ import android.content.Context
 import android.content.Intent
 import android.media.RingtoneManager
 import android.os.Build
+import androidx.core.content.ContextCompat
 import androidx.core.app.NotificationCompat
+import com.parkcircus.prayerapp.notification.AdhanForegroundService
 
 class PrayerNotificationReceiver : BroadcastReceiver() {
 
@@ -81,5 +83,20 @@ class PrayerNotificationReceiver : BroadcastReceiver() {
         }
 
         notificationManager.notify(notificationId, notification)
+
+        if (!isPreReminder && !isImsak) {
+            val soundResource = when (soundKey) {
+                "madinah_adhan" -> "azan2"
+                "alaqsa_adhan" -> "azan3"
+                else -> "azan1"
+            }
+            val serviceIntent = Intent(context, AdhanForegroundService::class.java)
+                .putExtra(AdhanForegroundService.EXTRA_SOUND, soundResource)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                ContextCompat.startForegroundService(context, serviceIntent)
+            } else {
+                context.startService(serviceIntent)
+            }
+        }
     }
 }

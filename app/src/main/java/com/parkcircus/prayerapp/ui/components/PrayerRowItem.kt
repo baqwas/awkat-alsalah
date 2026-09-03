@@ -1,6 +1,7 @@
 package com.parkcircus.prayerapp.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -21,6 +22,8 @@ import java.util.*
 import com.parkcircus.prayerapp.ui.theme.AwkatTooltip
 import com.parkcircus.prayerapp.R
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalContext
+import com.parkcircus.prayerapp.feedback.HapticFeedback
 
 @Composable
 fun PrayerRowItem(
@@ -28,14 +31,21 @@ fun PrayerRowItem(
     isNext: Boolean = false,
     alertSetting: PrayerAlertSetting? = null,
     onToggleAlert: ((String, Boolean) -> Unit)? = null,
+    onClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     val prayerKey = prayer.name.lowercase(Locale.ROOT)
     val isAlertActive = alertSetting?.enabled ?: false
     val formattedTime = SimpleDateFormat("hh:mm a", Locale.US).format(Date(prayer.timeMs))
 
     Card(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .clickable {
+                HapticFeedback.click(context)
+                onClick()
+            },
         shape = RoundedCornerShape(12.dp),
         colors = CardDefaults.cardColors(
             containerColor = if (isNext) Color(0xFF064E3B) else Color(0xFF0F172A)
@@ -100,7 +110,10 @@ fun PrayerRowItem(
                     Spacer(Modifier.width(8.dp))
                     AwkatTooltip(if (isAlertActive) "Disable prayer alert" else "Enable prayer alert") {
                         IconButton(
-                            onClick = { onToggleAlert(prayerKey, !isAlertActive) },
+                            onClick = {
+                                HapticFeedback.click(context)
+                                onToggleAlert(prayerKey, !isAlertActive)
+                            },
                             modifier = Modifier.size(32.dp)
                         ) {
                             Icon(
