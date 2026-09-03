@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import java.util.Locale
 import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.InetAddress
@@ -435,7 +436,7 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application),
         return QiblaInfo(qiblaBearing, distanceKm)
     }
 
-    fun getDualCalendarDates(epochMs: Long, locale: java.util.Locale = java.util.Locale.getDefault()): Pair<String, String> {
+    fun getDualCalendarDates(epochMs: Long, locale: Locale = Locale.getDefault()): Pair<String, String> {
         return HijriCalendarEngine.getDualCalendarDates(epochMs, locale)
     }
 

@@ -52,6 +52,7 @@ data class AppFeatureItem(
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
+@Suppress("unused")
 @Composable
 fun AllAppsDialog(
     onOpenCalculationParams: () -> Unit,

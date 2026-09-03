@@ -163,7 +163,6 @@ private fun ToolbarIconButton(
 
 @Composable
 private fun ToolbarSolarButton(
-    index: Int,
     text: String,
     onClick: () -> Unit
 ) {
@@ -186,7 +185,7 @@ private fun ToolbarSolarButton(
             )
         }
         Text(
-            text = index.toString(),
+            text = "4",
             color = Color.White,
             fontSize = 7.sp,
             fontWeight = FontWeight.Black,
@@ -722,7 +721,6 @@ fun MainPrayerAppScreen(
                         onClick = { viewModel.syncNtpTime() }
                     )
                     ToolbarSolarButton(
-                        index = 4,
                         text = "${solarSnapshot.phase.icon} ${solarSnapshot.phase.shortLabel} " +
                             "${(solarSnapshot.cycleProgress * 100f).toInt()}%",
                         onClick = { showSolarDialog = true }
