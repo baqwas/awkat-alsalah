@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
     <!-- App Identity -->
     <string name="app_name">Awkat Al-Salah</string>
     <string name="app_tagline">Precision Solar Ephemeris &amp; Islamic Prayer Engine</string>

@@ -22,6 +22,7 @@ import com.parkcircus.prayerapp.ui.theme.AwkatVisualTokens
 import com.parkcircus.prayerapp.ui.theme.AwkatTooltip
 import com.parkcircus.prayerapp.R
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalConfiguration
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -43,9 +44,10 @@ fun NtpSyncHeaderCard(
     lowPowerEnabled: Boolean = false,
     onBatteryClick: () -> Unit = {}
 ) {
+    val appLocale = LocalConfiguration.current.locales[0]
     val timeFormatted = SimpleDateFormat("hh:mm:ss a", Locale.US).format(Date(currentTimeMs))
     val moon = calculateMoonPhase(currentTimeMs)
-    val moonName = when (Locale.getDefault().language.lowercase(Locale.ROOT)) {
+    val moonName = when (appLocale.language.lowercase(Locale.ROOT)) {
         "ar" -> moon.arabicName
         "de" -> when (moon.phaseName) {
             "New Moon" -> "Neumond"
@@ -84,7 +86,7 @@ fun NtpSyncHeaderCard(
                         shape = RoundedCornerShape(10.dp)
                     ) {
                         Text(
-                            text = "${greeting.icon} ${greeting.localized(Locale.getDefault())}",
+                            text = "${greeting.icon} ${greeting.localized(appLocale)}",
                             color = Color(0xFFD1FAE5),
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,

@@ -8,11 +8,12 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -21,10 +22,11 @@ import com.parkcircus.prayerapp.core.IslamicGreeting
 @Composable
 fun IslamicGreetingDialog(greeting: IslamicGreeting, onDismiss: () -> Unit) {
     val context = LocalContext.current
+    val appLocale = LocalConfiguration.current.locales[0]
     var copied by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("${greeting.icon} ${greeting.localized(java.util.Locale.getDefault())}") },
+        title = { Text("${greeting.icon} ${greeting.localized(appLocale)}") },
         text = {
             Column(
                 modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
@@ -36,7 +38,7 @@ fun IslamicGreetingDialog(greeting: IslamicGreeting, onDismiss: () -> Unit) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = {
                         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                        clipboard.setPrimaryClip(ClipData.newPlainText("Islamic greeting", "${greeting.arabic}\n${greeting.localized(java.util.Locale.getDefault())}"))
+                        clipboard.setPrimaryClip(ClipData.newPlainText("Islamic greeting", "${greeting.arabic}\n${greeting.localized(appLocale)}"))
                         copied = true
                     }) {
                         Icon(Icons.Default.ContentCopy, contentDescription = null)
@@ -44,7 +46,7 @@ fun IslamicGreetingDialog(greeting: IslamicGreeting, onDismiss: () -> Unit) {
                         Text(if (copied) "Copied" else "Copy")
                     }
                     OutlinedButton(onClick = { speak(context, greeting.arabic) }) {
-                        Icon(Icons.Default.VolumeUp, contentDescription = null)
+                        Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = null)
                         Spacer(Modifier.width(6.dp))
                         Text("Listen")
                     }
@@ -59,7 +61,7 @@ private fun speak(context: Context, text: String) {
     var speaker: TextToSpeech? = null
     speaker = TextToSpeech(context) { status ->
         if (status == TextToSpeech.SUCCESS) {
-            speaker?.language = java.util.Locale("ar")
+            speaker?.language = java.util.Locale.forLanguageTag("ar")
             speaker?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "islamic-greeting")
         }
     }
