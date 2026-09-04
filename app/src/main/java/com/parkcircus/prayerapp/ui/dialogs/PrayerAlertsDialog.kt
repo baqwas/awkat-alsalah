@@ -14,6 +14,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.parkcircus.prayerapp.data.model.PrayerAlertSetting
+import com.parkcircus.prayerapp.R
+import androidx.compose.ui.res.stringResource
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -25,6 +27,9 @@ fun PrayerAlertsDialog(
     onSoundChange: (String, String) -> Unit,
     onToggleAll: (Boolean) -> Unit,
     onDismiss: () -> Unit,
+    alertsMutedForToday: Boolean = false,
+    onMuteAllForToday: () -> Unit = {},
+    onUnmuteAllForToday: () -> Unit = {},
     preAdhanMinutes: Int = 15,
     imsakEnabled: Boolean = false,
     onPreAdhanChange: ((Int) -> Unit)? = null,
@@ -49,7 +54,7 @@ fun PrayerAlertsDialog(
             ) {
                 Icon(Icons.Default.Notifications, contentDescription = null, tint = Color(0xFFFBBF24), modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("Prayer Alerts & Sounds", fontWeight = FontWeight.Black, fontSize = 16.sp)
+                Text(stringResource(R.string.alerts_title), fontWeight = FontWeight.Black, fontSize = 16.sp)
             }
         },
         text = {
@@ -57,8 +62,30 @@ fun PrayerAlertsDialog(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                if (alertsMutedForToday) {
+                    Surface(
+                        color = Color(0xFF4C1D2D),
+                        shape = RoundedCornerShape(8.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(9.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                "🔇 ${stringResource(R.string.alerts_muted_until_midnight)}",
+                                fontSize = 10.sp,
+                                color = Color(0xFFFBCFE8),
+                                modifier = Modifier.weight(1f)
+                            )
+                            TextButton(onClick = onUnmuteAllForToday) {
+                                Text(stringResource(R.string.unmute), color = Color(0xFFF9A8D4), fontSize = 10.sp)
+                            }
+                        }
+                    }
+                }
                 Text(
-                    "Customize notification triggers, adhan recitations, and quiet tones for daily prayer alarms.",
+                    stringResource(R.string.alerts_description),
                     fontSize = 11.sp,
                     color = Color.LightGray
                 )
@@ -73,15 +100,15 @@ fun PrayerAlertsDialog(
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
                         modifier = Modifier.height(26.dp)
                     ) {
-                        Text("Enable All", fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.enable_all), fontSize = 9.sp, fontWeight = FontWeight.Bold)
                     }
                     OutlinedButton(
-                        onClick = { onToggleAll(false) },
+                        onClick = onMuteAllForToday,
                         shape = RoundedCornerShape(6.dp),
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
                         modifier = Modifier.height(26.dp)
                     ) {
-                        Text("Mute All", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Color(0xFFEF4444))
+                        Text(stringResource(R.string.mute_all), fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Color(0xFFEF4444))
                     }
                 }
 
@@ -174,7 +201,7 @@ fun PrayerAlertsDialog(
                 onClick = onDismiss,
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981))
             ) {
-                Text("Done", color = Color.White, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.done), color = Color.White, fontWeight = FontWeight.Bold)
             }
         },
         containerColor = Color(0xFF0D1424),

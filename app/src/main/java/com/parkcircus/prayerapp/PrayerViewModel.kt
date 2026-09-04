@@ -24,6 +24,8 @@ import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.InetAddress
 import java.util.*
+import java.time.Instant
+import java.time.ZoneId
 import kotlin.math.*
 import kotlin.time.Duration.Companion.milliseconds
 import com.parkcircus.prayerapp.ui.theme.AppThemeOption
@@ -63,15 +65,23 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application),
     )
     val appTheme: StateFlow<AppThemeOption> = _appTheme.asStateFlow()
 
+    private val _islamicGreetingsEnabled = MutableStateFlow(
+        prefs.getBoolean("islamic_greetings_enabled", true)
+    )
+    val islamicGreetingsEnabled: StateFlow<Boolean> = _islamicGreetingsEnabled.asStateFlow()
+
     // Location State
-    private val _latitude = MutableStateFlow(prefs.getFloat("saved_lat", 21.4225f).toDouble())
+    private val _latitude = MutableStateFlow(prefs.getFloat("saved_lat", 51.4769f).toDouble())
     val latitude: StateFlow<Double> = _latitude.asStateFlow()
 
-    private val _longitude = MutableStateFlow(prefs.getFloat("saved_lng", 39.8262f).toDouble())
+    private val _longitude = MutableStateFlow(prefs.getFloat("saved_lng", -0.0005f).toDouble())
     val longitude: StateFlow<Double> = _longitude.asStateFlow()
 
     private val _placeName = MutableStateFlow(
-        prefs.getString("saved_place_name", "Al-Masjid al-Haram, Mecca, Saudi Arabia") ?: "Al-Masjid al-Haram, Mecca, Saudi Arabia"
+        prefs.getString(
+            "saved_place_name",
+            "Royal Observatory, Greenwich, London, United Kingdom"
+        ) ?: "Royal Observatory, Greenwich, London, United Kingdom"
     )
     val placeName: StateFlow<String> = _placeName.asStateFlow()
 
@@ -104,6 +114,14 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application),
     // Alerts
     private val _prayerAlerts = MutableStateFlow<Map<String, PrayerAlertSetting>>(emptyMap())
     val prayerAlerts: StateFlow<Map<String, PrayerAlertSetting>> = _prayerAlerts.asStateFlow()
+    private val _alertsMutedToday = MutableStateFlow(
+        prefs.getString("alerts_muted_date", null) ==
+            Instant.ofEpochMilli(System.currentTimeMillis())
+                .atZone(ZoneId.systemDefault())
+                .toLocalDate()
+                .toString()
+    )
+    val alertsMutedToday: StateFlow<Boolean> = _alertsMutedToday.asStateFlow()
 
     private var mediaPlayer: MediaPlayer? = null
 
@@ -188,14 +206,23 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application),
         ThemePreferences.write(getApplication(), theme)
     }
 
+    fun setIslamicGreetingsEnabled(enabled: Boolean) {
+        _islamicGreetingsEnabled.value = enabled
+        prefs.edit { putBoolean("islamic_greetings_enabled", enabled) }
+    }
+
     fun syncNtpTime() {
         viewModelScope.launch(Dispatchers.IO) {
             _ntpStatus.value = "Syncing..."
             try {
-                val offset = fetchNtpOffset("time.google.com") ?: fetchNtpOffset("pool.ntp.org") ?: 0L
-                _ntpOffset.value = offset
-                prefs.edit { putLong("saved_ntp_offset", offset) }
-                _ntpStatus.value = "Synced"
+                val offset = fetchNtpOffset("time.google.com") ?: fetchNtpOffset("pool.ntp.org")
+                if (offset == null) {
+                    _ntpStatus.value = "Local"
+                } else {
+                    _ntpOffset.value = offset
+                    prefs.edit { putLong("saved_ntp_offset", offset) }
+                    _ntpStatus.value = "Synced"
+                }
             } catch (_: Exception) {
                 _ntpStatus.value = "Local"
             }
@@ -284,6 +311,36 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application),
             }
         }
         _prayerAlerts.value = current
+    }
+
+    fun isAlertsMutedForToday(epochMs: Long = System.currentTimeMillis()): Boolean {
+        val today = Instant.ofEpochMilli(epochMs).atZone(ZoneId.systemDefault()).toLocalDate().toString()
+        return prefs.getString("alerts_muted_date", null) == today
+    }
+
+    fun muteAllAlertsForToday(context: Context) {
+        val today = Instant.ofEpochMilli(_currentTime.value)
+            .atZone(ZoneId.systemDefault())
+            .toLocalDate()
+            .toString()
+        prefs.edit { putString("alerts_muted_date", today) }
+        _alertsMutedToday.value = true
+        PrayerScheduler.cancelAllAlarms(context)
+        stopAdhanAudio()
+    }
+
+    fun unmuteAllAlertsForToday(context: Context, prayers: List<PrayerScheduleItem>) {
+        prefs.edit { remove("alerts_muted_date") }
+        _alertsMutedToday.value = false
+        scheduleNotifications(context, prayers)
+    }
+
+    fun stopAdhanAudio() {
+        mediaPlayer?.let {
+            if (it.isPlaying) it.stop()
+            it.release()
+        }
+        mediaPlayer = null
     }
 
     fun startMagnetometerCalibration() {
@@ -442,7 +499,9 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application),
 
     fun scheduleNotifications(context: Context, prayers: List<PrayerScheduleItem>) {
         val soundPrefs = _prayerAlerts.value.mapValues { it.value.sound }
-        val enabledMap = _prayerAlerts.value.mapValues { it.value.enabled }
+        val mutedForToday = isAlertsMutedForToday()
+        val enabledMap = _prayerAlerts.value.mapValues { it.value.enabled && !mutedForToday }
+        PrayerScheduler.cancelAllAlarms(context)
         PrayerScheduler.scheduleAlarms(context, prayers, soundPrefs, enabledMap)
     }
 
@@ -477,7 +536,6 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application),
         stopMagnetometerCalibration()
         compassSensor.stop()
         batteryIntelligence.close()
-        mediaPlayer?.release()
-        mediaPlayer = null
+        stopAdhanAudio()
     }
 }

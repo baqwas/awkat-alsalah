@@ -27,7 +27,7 @@ object AwkatVisualTokens {
 
     @Composable
     fun cardColors() = CardDefaults.cardColors(
-        containerColor = MaterialTheme.colorScheme.surface
+        containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f)
     )
 
     @Composable

@@ -5,6 +5,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.util.Log
 import com.parkcircus.prayerapp.data.model.PrayerScheduleItem
 import java.util.Locale
 
@@ -47,14 +48,35 @@ object PrayerScheduler {
 
                 val pendingIntent = PendingIntent.getBroadcast(context, requestCode, intent, flags)
 
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                    alarmManager.setExactAndAllowWhileIdle(
-                        AlarmManager.RTC_WAKEUP,
-                        prayer.timeMs,
-                        pendingIntent
+                try {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                        !alarmManager.canScheduleExactAlarms()
+                    ) {
+                        alarmManager.setAndAllowWhileIdle(
+                            AlarmManager.RTC_WAKEUP,
+                            prayer.timeMs,
+                            pendingIntent
+                        )
+                    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                        alarmManager.setExactAndAllowWhileIdle(
+                            AlarmManager.RTC_WAKEUP,
+                            prayer.timeMs,
+                            pendingIntent
+                        )
+                    } else {
+                        alarmManager.setExact(
+                            AlarmManager.RTC_WAKEUP,
+                            prayer.timeMs,
+                            pendingIntent
+                        )
+                    }
+                } catch (securityException: SecurityException) {
+                    Log.w(
+                        "PrayerScheduler",
+                        "Exact alarm access unavailable; using an inexact alarm",
+                        securityException
                     )
-                } else {
-                    alarmManager.setExact(
+                    alarmManager.setAndAllowWhileIdle(
                         AlarmManager.RTC_WAKEUP,
                         prayer.timeMs,
                         pendingIntent

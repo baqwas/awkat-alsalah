@@ -9,6 +9,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -20,6 +24,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.util.Locale
+import java.util.Date
+import java.time.Instant
+import java.time.ZoneId
+import java.time.ZonedDateTime
+import java.text.SimpleDateFormat
+import kotlin.math.absoluteValue
 import com.parkcircus.prayerapp.ui.theme.AwkatVisualTokens
 import com.parkcircus.prayerapp.R
 import androidx.compose.ui.res.stringResource
@@ -31,6 +41,18 @@ data class MoonPhaseData(
     val icon: String,
     val ageDays: Double,
     val isWhiteDay: Boolean
+)
+
+data class MoonRiseSet(
+    val riseMs: Long?,
+    val setMs: Long?,
+    val riseAzimuth: Double?,
+    val setAzimuth: Double?
+)
+
+data class MoonPositionSnapshot(
+    val azimuth: Double,
+    val declination: Double
 )
 
 fun calculateMoonPhase(epochMs: Long): MoonPhaseData {
@@ -64,14 +86,110 @@ fun calculateMoonPhase(epochMs: Long): MoonPhaseData {
     )
 }
 
+private data class MoonHorizontalPosition(
+    val altitude: Double,
+    val azimuth: Double,
+    val declination: Double
+)
+
+private fun calculateMoonPosition(epochMs: Long, latitude: Double, longitude: Double): MoonHorizontalPosition {
+        val d = (epochMs - 946684800000L) / 86400000.0
+        val n = Math.toRadians(125.1228 - 0.0529538083 * d)
+        val i = Math.toRadians(5.1454)
+        val w = Math.toRadians(318.0634 + 0.1643573223 * d)
+        val m = Math.toRadians((115.3654 + 13.0649929509 * d).mod(360.0))
+        var eccentricAnomaly = m
+        repeat(5) {
+            eccentricAnomaly -= (eccentricAnomaly - 0.0549 * kotlin.math.sin(eccentricAnomaly) - m) /
+                (1.0 - 0.0549 * kotlin.math.cos(eccentricAnomaly))
+        }
+        val xv = 60.2666 * (kotlin.math.cos(eccentricAnomaly) - 0.0549)
+        val yv = 60.2666 * kotlin.math.sqrt(1.0 - 0.0549 * 0.0549) * kotlin.math.sin(eccentricAnomaly)
+        val v = kotlin.math.atan2(yv, xv)
+        val r = kotlin.math.sqrt(xv * xv + yv * yv)
+        val lon = v + w
+        val xh = r * (kotlin.math.cos(n) * kotlin.math.cos(lon) - kotlin.math.sin(n) * kotlin.math.sin(lon) * kotlin.math.cos(i))
+        val yh = r * (kotlin.math.sin(n) * kotlin.math.cos(lon) + kotlin.math.cos(n) * kotlin.math.sin(lon) * kotlin.math.cos(i))
+        val zh = r * kotlin.math.sin(lon) * kotlin.math.sin(i)
+        val ecl = Math.toRadians(23.4393 - 3.563E-7 * d)
+        val xe = xh
+        val ye = yh * kotlin.math.cos(ecl) - zh * kotlin.math.sin(ecl)
+        val ze = yh * kotlin.math.sin(ecl) + zh * kotlin.math.cos(ecl)
+        val ra = kotlin.math.atan2(ye, xe)
+        val dec = kotlin.math.atan2(ze, kotlin.math.sqrt(xe * xe + ye * ye))
+        val siderealHours = (18.697374558 + 24.06570982441908 * d + longitude / 15.0).mod(24.0)
+        val hourAngle = Math.toRadians((siderealHours - Math.toDegrees(ra) / 15.0) * 15.0)
+        val lat = Math.toRadians(latitude)
+        val altitude = Math.toDegrees(
+            kotlin.math.asin(
+                kotlin.math.sin(lat) * kotlin.math.sin(dec) +
+                    kotlin.math.cos(lat) * kotlin.math.cos(dec) * kotlin.math.cos(hourAngle)
+            )
+        )
+        val azimuth = ((Math.toDegrees(
+            kotlin.math.atan2(
+                kotlin.math.sin(hourAngle),
+                kotlin.math.cos(hourAngle) * kotlin.math.sin(lat) -
+                    kotlin.math.tan(dec) * kotlin.math.cos(lat)
+            )
+        ) + 180.0) % 360.0 + 360.0) % 360.0
+        return MoonHorizontalPosition(altitude, azimuth, Math.toDegrees(dec))
+    }
+
+    fun calculateCurrentMoonPosition(epochMs: Long, latitude: Double, longitude: Double): MoonPositionSnapshot {
+        val position = calculateMoonPosition(epochMs, latitude, longitude)
+        return MoonPositionSnapshot(position.azimuth, position.declination)
+    }
+
+fun calculateMoonRiseSet(epochMs: Long, latitude: Double, longitude: Double): MoonRiseSet {
+        val zone = ZoneId.systemDefault()
+        val start = Instant.ofEpochMilli(epochMs).atZone(zone).toLocalDate().atStartOfDay(zone)
+        val end = start.plusDays(1)
+        val threshold = -0.3
+        var previousTime = start.toInstant().toEpochMilli()
+        var previousAltitude = calculateMoonPosition(previousTime, latitude, longitude).altitude
+        var rise: Long? = null
+        var set: Long? = null
+        var riseAzimuth: Double? = null
+        var setAzimuth: Double? = null
+        var time = previousTime + 10 * 60_000L
+        while (time <= end.toInstant().toEpochMilli()) {
+            val altitude = calculateMoonPosition(time, latitude, longitude).altitude
+            if (rise == null && previousAltitude < threshold && altitude >= threshold) {
+                rise = previousTime + ((threshold - previousAltitude) / (altitude - previousAltitude) * (time - previousTime)).toLong()
+                riseAzimuth = calculateMoonPosition(rise, latitude, longitude).azimuth
+            } else if (set == null && previousAltitude >= threshold && altitude < threshold) {
+                set = previousTime + ((threshold - previousAltitude) / (altitude - previousAltitude) * (time - previousTime)).toLong()
+                setAzimuth = calculateMoonPosition(set, latitude, longitude).azimuth
+            }
+            previousTime = time
+            previousAltitude = altitude
+            time += 10 * 60_000L
+        }
+        return MoonRiseSet(rise, set, riseAzimuth, setAzimuth)
+    }
+
 @Composable
 fun MoonPhaseCard(
     epochMs: Long,
     hijriDateStr: String,
+    latitude: Double = 0.0,
+    longitude: Double = 0.0,
     modifier: Modifier = Modifier,
     onCardClick: (() -> Unit)? = null
 ) {
     val moonData = calculateMoonPhase(epochMs)
+    val moonRiseSet = calculateMoonRiseSet(epochMs, latitude, longitude)
+    var positionRequestEpoch by remember { mutableStateOf<Long?>(null) }
+    val currentPosition = remember(positionRequestEpoch, latitude, longitude) {
+        positionRequestEpoch?.let { calculateCurrentMoonPosition(it, latitude, longitude) }
+    }
+    val timeFormat = SimpleDateFormat("hh:mm a", Locale.US)
+    fun formatTime(value: Long?): String = value?.let { timeFormat.format(Date(it)) } ?: "--:--"
+    @Composable
+    fun formatAzimuth(value: Double?): String = value?.let {
+        stringResource(R.string.moon_azimuth, it)
+    } ?: stringResource(R.string.moon_azimuth_unavailable)
 
     Card(
         modifier = modifier
@@ -85,7 +203,7 @@ fun MoonPhaseCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 18.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -112,7 +230,10 @@ fun MoonPhaseCard(
                     border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFFBBF24).copy(alpha = 0.45f))
                 ) {
                     Text(
-                        text = "${String.format(Locale.US, "%.0f", moonData.illumination)}% Illumination",
+                        text = stringResource(
+                            R.string.moon_illumination,
+                            moonData.illumination.toInt()
+                        ),
                         color = Color(0xFFFDE68A),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
@@ -121,21 +242,14 @@ fun MoonPhaseCard(
                 }
             }
 
-            Text(
-                text = stringResource(R.string.label_lunar_cycle),
-                color = Color(0xFF9AA9BA),
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Medium
-            )
-
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(18.dp)
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 Box(
                     modifier = Modifier
-                        .size(96.dp),
+                        .size(84.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Canvas(modifier = Modifier.fillMaxSize()) {
@@ -144,7 +258,7 @@ fun MoonPhaseCard(
                         val phaseRatio = moonData.ageDays / 29.530588853
                         val phaseAngle = phaseRatio * 2.0 * Math.PI
                         drawCircle(
-                            color = Color(0xFF111827),
+                            color = Color(0xFF171A1F),
                             radius = radius,
                             center = center
                         )
@@ -172,76 +286,139 @@ fun MoonPhaseCard(
                             litPath.lineTo(center.x + x, center.y + y)
                         }
                         litPath.close()
-                        drawPath(litPath, color = Color(0xFFF8D76A))
+                        drawPath(litPath, color = Color(0xFFADB2B0))
 
                         drawCircle(
-                            color = Color(0xFFFFE7A3).copy(alpha = 0.18f),
-                            radius = radius * 0.9f,
-                            center = Offset(center.x - radius * 0.18f, center.y - radius * 0.2f)
+                            color = Color(0xFFE1E3DE).copy(alpha = 0.07f),
+                            radius = radius * 0.88f,
+                            center = Offset(center.x - radius * 0.16f, center.y - radius * 0.18f)
                         )
+
+                        val craters = listOf(
+                            Triple(-0.34f, -0.38f, 0.12f),
+                            Triple(0.18f, -0.28f, 0.09f),
+                            Triple(0.36f, 0.04f, 0.13f),
+                            Triple(-0.18f, 0.16f, 0.08f),
+                            Triple(0.08f, 0.38f, 0.11f),
+                            Triple(-0.42f, 0.34f, 0.06f)
+                        )
+                        craters.forEach { (x, y, craterRadius) ->
+                            val craterCenter = Offset(
+                                center.x + x * radius,
+                                center.y + y * radius
+                            )
+                            val phaseLightSide = if (waxing) {
+                                craterCenter.x >= center.x + (craterCenter.y - center.y).absoluteValue * kotlin.math.cos(phaseAngle).toFloat() * 0.1f
+                            } else {
+                                craterCenter.x <= center.x - (craterCenter.y - center.y).absoluteValue * kotlin.math.cos(phaseAngle).toFloat() * 0.1f
+                            }
+                            if (phaseLightSide) {
+                                drawCircle(
+                                    color = Color(0xFF7D8382).copy(alpha = 0.22f),
+                                    radius = craterRadius * radius,
+                                    center = craterCenter
+                                )
+                                drawCircle(
+                                    color = Color(0xFFE4E6E1).copy(alpha = 0.09f),
+                                    radius = craterRadius * radius * 0.68f,
+                                    center = Offset(
+                                        craterCenter.x - craterRadius * radius * 0.18f,
+                                        craterCenter.y - craterRadius * radius * 0.18f
+                                    )
+                                )
+                            }
+                        }
                     }
                 }
 
                 Column(
                     modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text(
                         text = moonData.phaseName,
                         color = Color.White,
-                        fontSize = 28.sp,
+                        fontSize = 22.sp,
                         fontWeight = FontWeight.Bold,
-                        lineHeight = 30.sp
+                        lineHeight = 25.sp
                     )
+                    Text(
+                        text = stringResource(R.string.moon_age, moonData.ageDays),
+                        color = Color(0xFFB8C4D8),
+                        fontSize = 11.sp,
+                        fontFamily = FontFamily.Monospace
+                    )
+                }
+            }
 
+            Surface(
+                color = Color(0xFF0B132B),
+                shape = RoundedCornerShape(10.dp)
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.moon_today),
+                        color = Color(0xFF9AA9BA),
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Black,
+                        letterSpacing = 1.sp
+                    )
                     Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column {
+                            Text(stringResource(R.string.moonrise), color = Color(0xFF9BE7D6), fontSize = 10.sp)
+                            Text(formatTime(moonRiseSet.riseMs), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            Text(formatAzimuth(moonRiseSet.riseAzimuth), color = Color(0xFF8FA9C6), fontSize = 9.sp)
+                        }
+                        if (currentPosition != null) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(stringResource(R.string.moon_position), color = Color(0xFFB8C4D8), fontSize = 9.sp)
+                                Text(
+                                    stringResource(R.string.moon_azimuth_short, currentPosition.azimuth),
+                                    color = Color.White,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    stringResource(R.string.moon_declination_short, currentPosition.declination),
+                                    color = Color(0xFFB8C4D8),
+                                    fontSize = 9.sp
+                                )
+                            }
+                        }
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text(stringResource(R.string.moonset), color = Color(0xFFF9C74F), fontSize = 10.sp)
+                            Text(formatTime(moonRiseSet.setMs), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            Text(formatAzimuth(moonRiseSet.setAzimuth), color = Color(0xFF8FA9C6), fontSize = 9.sp)
+                        }
+                    }
+                    OutlinedButton(
+                        onClick = { positionRequestEpoch = epochMs },
+                        modifier = Modifier.align(Alignment.CenterHorizontally),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+                        shape = RoundedCornerShape(8.dp)
                     ) {
                         Text(
-                            text = "◐",
-                            color = Color(0xFFB8C4D8),
-                            fontSize = 16.sp
-                        )
-                        Text(
-                            text = stringResource(R.string.label_lunar_age, moonData.ageDays.toInt()),
-                            color = Color(0xFF9AA9BA),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                            fontFamily = FontFamily.Monospace
-                        )
-                        Text(
-                            text = "${String.format(Locale.US, "%.1f", moonData.ageDays)} days",
-                            color = Color.White,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                            fontFamily = FontFamily.Monospace
+                            text = if (currentPosition == null) {
+                                stringResource(R.string.show_moon_position)
+                            } else {
+                                stringResource(R.string.refresh_moon_position)
+                            },
+                            fontSize = 10.sp
                         )
                     }
-
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text(
-                            text = "☾",
-                            color = Color(0xFFB8C4D8),
-                            fontSize = 15.sp
-                        )
-                        Text(
-                            text = stringResource(R.string.label_hijri_day, hijriDateStr),
-                            color = Color(0xFF9AA9BA),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                            fontFamily = FontFamily.Monospace
-                        )
-                        Text(
-                            text = hijriDateStr,
-                            color = Color(0xFFF6C76E),
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
+                    Text(
+                        text = "${stringResource(R.string.moon_hijri_date)}: $hijriDateStr",
+                        color = Color(0xFF9AA9BA),
+                        fontSize = 10.sp,
+                        fontFamily = FontFamily.Monospace,
+                        maxLines = 1
+                    )
                 }
             }
         }

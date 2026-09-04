@@ -14,6 +14,8 @@ import androidx.compose.ui.unit.sp
 import com.parkcircus.prayerapp.data.model.PrayerScheduleItem
 import java.text.SimpleDateFormat
 import java.util.*
+import java.time.Instant
+import java.time.ZoneId
 
 data class VoluntaryPrayerWindow(
     val name: String,
@@ -27,6 +29,7 @@ data class VoluntaryPrayerWindow(
 fun VoluntaryPrayersCard(
     prayers: List<PrayerScheduleItem>,
     currentTimeMs: Long = System.currentTimeMillis(),
+    transitionKey: String = "",
     modifier: Modifier = Modifier
 ) {
     val fajrTime = prayers.firstOrNull { it.name.equals("Fajr", ignoreCase = true) }?.timeMs ?: 0L
@@ -71,6 +74,8 @@ fun VoluntaryPrayersCard(
             icon = "🌌"
         )
     )
+    val localDay = Instant.ofEpochMilli(currentTimeMs).atZone(ZoneId.systemDefault()).toLocalDate()
+    val animationKey = "$transitionKey|$localDay|${prayers.joinToString { it.timeMs.toString() }}"
 
     Card(
         modifier = modifier.fillMaxWidth(),
@@ -104,56 +109,60 @@ fun VoluntaryPrayersCard(
 
             HorizontalDivider(color = Color(0x2234D399), thickness = 1.dp)
 
-            voluntaryPrayers.forEach { window ->
+            voluntaryPrayers.forEachIndexed { index, window ->
                 val isActive = currentTimeMs in window.startTimeMs..window.endTimeMs
                 val timeFormat = SimpleDateFormat("hh:mm a", Locale.US)
                 val startStr = if (window.startTimeMs > 0) timeFormat.format(Date(window.startTimeMs)) else "--:--"
                 val endStr = if (window.endTimeMs > 0) timeFormat.format(Date(window.endTimeMs)) else "--:--"
 
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = if (isActive) Color(0xFF064E3B) else Color(0xFF0B132B),
-                    modifier = Modifier.fillMaxWidth()
+                PrayerTimeFadeIn(
+                    transitionKey = animationKey,
+                    index = index
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 10.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = if (isActive) Color(0xFF064E3B) else Color(0xFF0B132B),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(window.icon, fontSize = 16.sp)
-                            Spacer(Modifier.width(8.dp))
-                            Column {
-                                Text(
-                                    text = window.name,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 12.sp,
-                                    color = if (isActive) Color(0xFF6EE7B7) else Color.White
-                                )
-                                Text(
-                                    text = window.description,
-                                    fontSize = 9.sp,
-                                    color = if (isActive) Color(0xFFA7F3D0) else Color.Gray
-                                )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(window.icon, fontSize = 16.sp)
+                                Spacer(Modifier.width(8.dp))
+                                Column {
+                                    Text(
+                                        text = window.name,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 12.sp,
+                                        color = if (isActive) Color(0xFF6EE7B7) else Color.White
+                                    )
+                                    Text(
+                                        text = window.description,
+                                        fontSize = 9.sp,
+                                        color = if (isActive) Color(0xFFA7F3D0) else Color.Gray
+                                    )
+                                }
                             }
-                        }
-
-                        Column(horizontalAlignment = Alignment.End) {
-                            Text(
-                                text = "$startStr - $endStr",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (isActive) Color(0xFFFDE68A) else Color.LightGray
-                            )
-                            if (isActive) {
+                            Column(horizontalAlignment = Alignment.End) {
                                 Text(
-                                    text = "ACTIVE NOW",
-                                    fontSize = 8.sp,
-                                    fontWeight = FontWeight.Black,
-                                    color = Color(0xFF10B981)
+                                    text = "$startStr - $endStr",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (isActive) Color(0xFFFDE68A) else Color.LightGray
                                 )
+                                if (isActive) {
+                                    Text(
+                                        text = "ACTIVE NOW",
+                                        fontSize = 8.sp,
+                                        fontWeight = FontWeight.Black,
+                                        color = Color(0xFF10B981)
+                                    )
+                                }
                             }
                         }
                     }

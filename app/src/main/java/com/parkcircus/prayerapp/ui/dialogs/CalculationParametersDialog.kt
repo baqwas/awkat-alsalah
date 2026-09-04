@@ -26,8 +26,10 @@ fun CalculationParametersDialog(
     currentMethodId: Int,
     currentMadhabId: Int,
     currentTheme: AppThemeOption,
+    islamicGreetingsEnabled: Boolean,
     onSaveParameters: (Int, Int) -> Unit,
     onThemeSelected: (AppThemeOption) -> Unit,
+    onIslamicGreetingsChanged: (Boolean) -> Unit,
     onDismiss: () -> Unit
 ) {
     var selectedMethodId by remember { mutableStateOf(currentMethodId) }
@@ -186,6 +188,22 @@ fun CalculationParametersDialog(
                     }
                 }
 
+                HorizontalDivider(color = Color(0x2234D399), thickness = 1.dp)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Contextual Islamic greetings", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color.White)
+                        Text("Show time-of-day and Jumu'ah greetings in the header", fontSize = 10.sp, color = Color.Gray)
+                    }
+                    Switch(
+                        checked = islamicGreetingsEnabled,
+                        onCheckedChange = onIslamicGreetingsChanged,
+                        colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFF34D399))
+                    )
+                }
                 HorizontalDivider(color = Color(0x2234D399), thickness = 1.dp)
                 Text(
                     "APP APPEARANCE",

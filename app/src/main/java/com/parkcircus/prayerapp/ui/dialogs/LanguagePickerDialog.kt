@@ -38,6 +38,7 @@ val supportedLanguageOptions = listOf(
     LanguageOption("", "English", "English"),
     LanguageOption("es-US", "Spanish", "Español"),
     LanguageOption("de-DE", "German", "Deutsch"),
+    LanguageOption("ar", "Arabic", "العربية"),
     LanguageOption("bn", "Bengali", "বাংলা"),
     LanguageOption("fr", "French", "Français"),
     LanguageOption("zh-CN", "Simplified Chinese", "简体中文"),

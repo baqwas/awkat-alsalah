@@ -36,6 +36,7 @@ fun LocationSelectionDialog(
     var searchQuery by remember { mutableStateOf("") }
 
     val presetLocations = listOf(
+        SavedLocation(name = "Royal Observatory, Greenwich", lat = 51.4769, lng = -0.0005, country = "United Kingdom"),
         SavedLocation(name = "Al-Masjid al-Haram, Mecca", lat = 21.4225, lng = 39.8262, country = "Saudi Arabia"),
         SavedLocation(name = "Al-Masjid an-Nabawi, Madinah", lat = 24.4672, lng = 39.6111, country = "Saudi Arabia"),
         SavedLocation(name = "Al-Aqsa Mosque, Jerusalem", lat = 31.7761, lng = 35.2358, country = "Palestine"),
