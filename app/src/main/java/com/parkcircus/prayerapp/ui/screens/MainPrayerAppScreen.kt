@@ -73,6 +73,7 @@ import java.util.Date
 import java.time.Instant
 import java.time.ZoneId
 import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.milliseconds
 
 private fun applySelectedLanguage(context: Context, tag: String) {
     context.getSharedPreferences("awkat_alsalah_prefs", Context.MODE_PRIVATE).edit {
@@ -135,7 +136,7 @@ private fun DashboardMotionItem(
     var visible by remember { mutableStateOf(false) }
     val density = LocalDensity.current
     LaunchedEffect(Unit) {
-        delay(50L + index * 80L)
+        delay((50 + index * 80).milliseconds)
         visible = true
     }
     AnimatedVisibility(
@@ -158,6 +159,7 @@ private fun DashboardMotionItem(
 }
 
 @Composable
+@Suppress("UNUSED_PARAMETER")
 private fun ToolbarIconButton(
     index: Int,
     icon: androidx.compose.ui.graphics.vector.ImageVector,

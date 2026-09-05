@@ -28,8 +28,8 @@ data class VoluntaryPrayerWindow(
 @Suppress("unused")
 fun VoluntaryPrayersCard(
     prayers: List<PrayerScheduleItem>,
-    currentTimeMs: Long = System.currentTimeMillis(),
     modifier: Modifier = Modifier,
+    currentTimeMs: Long = System.currentTimeMillis(),
     transitionKey: String = ""
 ) {
     val fajrTime = prayers.firstOrNull { it.name.equals("Fajr", ignoreCase = true) }?.timeMs ?: 0L

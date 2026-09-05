@@ -3,7 +3,6 @@ package com.parkcircus.prayerapp.core
 import com.parkcircus.prayerapp.data.model.PrayerScheduleItem
 import java.time.DayOfWeek
 import java.time.Instant
-import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Locale
 

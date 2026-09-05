@@ -12,7 +12,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
@@ -168,9 +167,9 @@ fun calculateMoonRiseSet(epochMs: Long, latitude: Double, longitude: Double): Mo
 fun MoonPhaseCard(
     epochMs: Long,
     hijriDateStr: String,
+    modifier: Modifier = Modifier,
     latitude: Double = 0.0,
     longitude: Double = 0.0,
-    modifier: Modifier = Modifier,
     onCardClick: (() -> Unit)? = null
 ) {
     val moonData = calculateMoonPhase(epochMs)
