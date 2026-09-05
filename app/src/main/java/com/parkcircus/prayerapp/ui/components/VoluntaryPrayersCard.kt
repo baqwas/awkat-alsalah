@@ -1,6 +1,5 @@
 package com.parkcircus.prayerapp.ui.components
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -26,11 +25,12 @@ data class VoluntaryPrayerWindow(
 )
 
 @Composable
+@Suppress("unused")
 fun VoluntaryPrayersCard(
     prayers: List<PrayerScheduleItem>,
     currentTimeMs: Long = System.currentTimeMillis(),
-    transitionKey: String = "",
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    transitionKey: String = ""
 ) {
     val fajrTime = prayers.firstOrNull { it.name.equals("Fajr", ignoreCase = true) }?.timeMs ?: 0L
     val sunriseTime = prayers.firstOrNull { it.name.equals("Sunrise", ignoreCase = true) }?.timeMs ?: 0L

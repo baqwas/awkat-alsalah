@@ -31,8 +31,7 @@ data class IslamicGreeting(
 object IslamicGreetingEngine {
     fun active(
         prayers: List<PrayerScheduleItem>,
-        nowMs: Long,
-        locale: Locale = Locale.getDefault()
+        nowMs: Long
     ): IslamicGreeting {
         val zone = ZoneId.systemDefault()
         val now = Instant.ofEpochMilli(nowMs).atZone(zone)

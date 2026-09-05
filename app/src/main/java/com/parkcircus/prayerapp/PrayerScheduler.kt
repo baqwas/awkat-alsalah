@@ -40,11 +40,7 @@ object PrayerScheduler {
                 }
 
                 val requestCode = 1000 + index
-                val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                } else {
-                    PendingIntent.FLAG_UPDATE_CURRENT
-                }
+                val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
 
                 val pendingIntent = PendingIntent.getBroadcast(context, requestCode, intent, flags)
 
@@ -57,14 +53,8 @@ object PrayerScheduler {
                             prayer.timeMs,
                             pendingIntent
                         )
-                    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                        alarmManager.setExactAndAllowWhileIdle(
-                            AlarmManager.RTC_WAKEUP,
-                            prayer.timeMs,
-                            pendingIntent
-                        )
                     } else {
-                        alarmManager.setExact(
+                        alarmManager.setExactAndAllowWhileIdle(
                             AlarmManager.RTC_WAKEUP,
                             prayer.timeMs,
                             pendingIntent
@@ -91,11 +81,7 @@ object PrayerScheduler {
         for (i in 0 until totalCount) {
             val intent = Intent(context, PrayerNotificationReceiver::class.java)
             val requestCode = 1000 + i
-            val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
-            } else {
-                PendingIntent.FLAG_NO_CREATE
-            }
+            val flags = PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
             val pendingIntent = PendingIntent.getBroadcast(context, requestCode, intent, flags)
             if (pendingIntent != null) {
                 alarmManager.cancel(pendingIntent)

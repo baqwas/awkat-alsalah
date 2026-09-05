@@ -26,6 +26,7 @@ import java.net.InetAddress
 import java.util.*
 import java.time.Instant
 import java.time.ZoneId
+import java.time.ZoneOffset
 import kotlin.math.*
 import kotlin.time.Duration.Companion.milliseconds
 import com.parkcircus.prayerapp.ui.theme.AppThemeOption
@@ -451,17 +452,17 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application),
         }
 
         fun utcHoursToEpoch(hours: Double): Long {
-            val midnightCal = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
-                timeInMillis = epochMs
-                set(Calendar.HOUR_OF_DAY, 0)
-                set(Calendar.MINUTE, 0)
-                set(Calendar.SECOND, 0)
-                set(Calendar.MILLISECOND, 0)
-            }
-            return midnightCal.timeInMillis + (hours * 3600000.0).toLong()
+            val localDate = Instant.ofEpochMilli(epochMs)
+                .atZone(ZoneId.systemDefault())
+                .toLocalDate()
+            val utcMidnight = localDate
+                .atStartOfDay(ZoneOffset.UTC)
+                .toInstant()
+                .toEpochMilli()
+            return utcMidnight + (hours * 3600000.0).toLong()
         }
 
-        val now = System.currentTimeMillis()
+        val now = epochMs
 
         return listOf(
             PrayerScheduleItem("Fajr", utcHoursToEpoch(fajrUtc), "🌅", utcHoursToEpoch(fajrUtc) < now),

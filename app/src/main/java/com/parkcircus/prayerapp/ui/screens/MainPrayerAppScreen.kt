@@ -20,7 +20,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
@@ -33,7 +32,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -648,7 +646,7 @@ fun MainPrayerAppScreen(
         "${Instant.ofEpochMilli(currentTime).atZone(ZoneId.systemDefault()).toLocalDate()}|$lat|$lng"
     }
     val islamicGreeting = remember(prayers, currentTime, appLocale) {
-        IslamicGreetingEngine.active(prayers, currentTime, appLocale)
+        IslamicGreetingEngine.active(prayers, currentTime)
     }
     val sunriseTime = prayers.firstOrNull { isSunriseMarker(it.name) }?.timeMs
     val sunsetTime = prayers.firstOrNull { it.name.equals("Maghrib", ignoreCase = true) }?.timeMs
@@ -1227,24 +1225,15 @@ fun MainPrayerAppScreen(
                                     fontWeight = FontWeight.Black,
                                     letterSpacing = 1.sp
                                 )
-                                if (alertsMutedForToday) {
-                                    Text(
-                                        text = if (alertsMutedForToday) {
-                                            stringResource(R.string.muted_today)
-                                        } else {
-                                            stringResource(R.string.battery_saver)
-                                        },
-                                        color = if (alertsMutedForToday) Color(0xFFF9A8D4) else Color(0xFFFDE68A),
-                                        fontSize = 9.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        modifier = Modifier
-                                            .background(
-                                                if (alertsMutedForToday) Color(0xFF4C1D2D) else Color(0xFF493B12),
-                                                RoundedCornerShape(999.dp)
-                                            )
-                                            .padding(horizontal = 7.dp, vertical = 3.dp)
-                                    )
-                                }
+                                Text(
+                                    text = stringResource(R.string.muted_today),
+                                    color = Color(0xFFF9A8D4),
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier
+                                        .background(Color(0xFF4C1D2D), RoundedCornerShape(999.dp))
+                                        .padding(horizontal = 7.dp, vertical = 3.dp)
+                                )
                             }
                             Text(
                                 text = CalculationMethod.fromId(calcMethod).displayName,
@@ -1269,7 +1258,8 @@ fun MainPrayerAppScreen(
                         val (activePrayerItem, activeProgress) = activeEvent
                         val prayerTimeline = remember(prayers, currentTime) { getPrayerTimelineItems(prayers) }
                         val displayPrayerRows = remember(prayers) { prayers }
-                        val nextPrayer = prayerTimeline.firstOrNull { it.timeMs > currentTime } ?: prayerTimeline.lastOrNull()
+                        val nextPrayer = prayerTimeline.firstOrNull { it.timeMs > currentTime }
+                            ?: prayerTimeline.firstOrNull()
                         val currentWindowPrayer = remember(prayerTimeline, nextPrayer, currentTime) {
                             prayerTimeline.lastOrNull { it.timeMs < (nextPrayer?.timeMs ?: currentTime) }
                         }
@@ -1280,9 +1270,10 @@ fun MainPrayerAppScreen(
                                 ((currentTime - currentWindowPrayer.timeMs).toFloat() / windowLength.toFloat()).coerceIn(0f, 1f)
                             }
                         }
-                        val activePrayerName = activePrayerItem?.name ?: nextPrayer?.name ?: "Fajr"
-                        val activePrayerTime = (activePrayerItem ?: nextPrayer)?.let { formatPrayerTime(it.timeMs, use24Hour) } ?: "--:--"
-                        val eventProgress = if (activePrayerItem != null) activeProgress else if (nextPrayer != null) intervalProgress else 0f
+                        val displayPrayer = nextPrayer ?: activePrayerItem
+                        val activePrayerName = displayPrayer?.name ?: "Fajr"
+                        val activePrayerTime = displayPrayer?.let { formatPrayerTime(it.timeMs, use24Hour) } ?: "--:--"
+                        val eventProgress = if (activePrayerItem != null) activeProgress else intervalProgress
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -1312,12 +1303,11 @@ fun MainPrayerAppScreen(
                                         fontWeight = FontWeight.Bold
                                     )
                                     Text(
-                                        text = "${solarSnapshot.phase.shortLabel} · " +
-                                            if (activePrayerItem != null) {
-                                                stringResource(R.string.label_in_progress)
-                                            } else {
-                                                stringResource(R.string.label_next_up)
-                                            },
+                                        text = if (displayPrayer?.name == activePrayerItem?.name) {
+                                            stringResource(R.string.label_in_progress)
+                                        } else {
+                                            stringResource(R.string.label_next_up)
+                                        },
                                         color = Color(0xFF9CB0C9),
                                         fontSize = 9.sp
                                     )
@@ -1723,7 +1713,7 @@ fun MainPrayerAppScreen(
         IconToolbarCoachMarkDialog(
             onDismiss = {
                 showIconCoachMark = false
-                prefs.edit().putBoolean("icon_toolbar_coachmark_seen", true).apply()
+                prefs.edit { putBoolean("icon_toolbar_coachmark_seen", true) }
             }
         )
     }

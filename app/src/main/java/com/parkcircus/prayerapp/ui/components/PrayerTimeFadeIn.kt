@@ -18,6 +18,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
 fun PrayerTimeFadeIn(
@@ -39,7 +40,7 @@ fun PrayerTimeFadeIn(
         if (reducedMotion) {
             visible = true
         } else {
-            delay(index * 55L)
+            delay((index * 55).milliseconds)
             visible = true
         }
     }
