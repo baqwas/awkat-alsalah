@@ -59,6 +59,8 @@ object MeeusSolarEphemeris {
             5 -> Triple(12.0, 12.0, 0.0)  // UOIF France
             6 -> Triple(18.0, 17.5, 0.0)  // Kuwait
             7 -> Triple(18.0, 0.0, 90.0)  // Qatar
+            8 -> Triple(17.7, 14.0, 0.0) // Tehran
+            9 -> Triple(16.0, 14.0, 0.0) // Jafari
             else -> Triple(18.0, 17.0, 0.0)
         }
 

@@ -96,6 +96,8 @@ object PrayerCalculator {
             5 -> { fajrAngle = 12.0; ishaAngle = 12.0; ishaIntervalMin = 0.0 }
             6 -> { fajrAngle = 18.0; ishaAngle = 17.5; ishaIntervalMin = 0.0 }
             7 -> { fajrAngle = 18.0; ishaAngle = 0.0; ishaIntervalMin = 90.0 }
+            8 -> { fajrAngle = 17.7; ishaAngle = 14.0; ishaIntervalMin = 0.0 }
+            9 -> { fajrAngle = 16.0; ishaAngle = 14.0; ishaIntervalMin = 0.0 }
             else -> { fajrAngle = 18.0; ishaAngle = 17.0; ishaIntervalMin = 0.0 }
         }
 

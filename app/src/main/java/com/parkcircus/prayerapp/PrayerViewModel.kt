@@ -266,13 +266,14 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application),
     fun updateLocation(lat: Double, lng: Double, name: String) {
         _latitude.value = lat
         _longitude.value = lng
-        _placeName.value = name
+        val resolvedName = com.parkcircus.prayerapp.core.OfflineLocationLookup.resolve(lat, lng, name)
+        _placeName.value = resolvedName
         compassSensor.setLocation(lat, lng)
         HapticFeedback.success(getApplication())
         prefs.edit {
             putFloat("saved_lat", lat.toFloat())
             putFloat("saved_lng", lng.toFloat())
-            putString("saved_place_name", name)
+            putString("saved_place_name", resolvedName)
         }
     }
 
@@ -411,6 +412,8 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application),
             5 -> 12.0
             6 -> 18.0
             7 -> 18.0
+            8 -> 17.7
+            9 -> 16.0
             else -> 18.0
         }
 
@@ -421,6 +424,8 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application),
             4 -> 18.0
             5 -> 12.0
             6 -> 17.5
+            8 -> 14.0
+            9 -> 14.0
             else -> 17.0
         }
 

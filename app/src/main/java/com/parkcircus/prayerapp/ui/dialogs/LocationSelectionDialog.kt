@@ -20,6 +20,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.parkcircus.prayerapp.data.model.SavedLocation
+import com.parkcircus.prayerapp.core.OfflineLocationLookup
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -35,17 +36,11 @@ fun LocationSelectionDialog(
     var lngInput by remember { mutableStateOf(currentLng.toString()) }
     var searchQuery by remember { mutableStateOf("") }
 
-    val presetLocations = listOf(
-        SavedLocation(name = "Royal Observatory, Greenwich", lat = 51.4769, lng = -0.0005, country = "United Kingdom"),
-        SavedLocation(name = "Al-Masjid al-Haram, Mecca", lat = 21.4225, lng = 39.8262, country = "Saudi Arabia"),
-        SavedLocation(name = "Al-Masjid an-Nabawi, Madinah", lat = 24.4672, lng = 39.6111, country = "Saudi Arabia"),
-        SavedLocation(name = "Al-Aqsa Mosque, Jerusalem", lat = 31.7761, lng = 35.2358, country = "Palestine"),
-        SavedLocation(name = "Cairo Observatory, Egypt", lat = 30.0444, lng = 31.2357, country = "Egypt"),
-        SavedLocation(name = "Istanbul Grand Mosque, Turkey", lat = 41.0082, lng = 28.9784, country = "Turkey"),
-        SavedLocation(name = "Karachi Jamia Observatory, Pakistan", lat = 24.8607, lng = 67.0011, country = "Pakistan"),
-        SavedLocation(name = "London Central Mosque, UK", lat = 51.5283, lng = -0.1648, country = "United Kingdom"),
-        SavedLocation(name = "Islamic Cultural Center, New York", lat = 40.7870, lng = -73.9515, country = "USA")
-    )
+    val presetLocations = remember {
+        OfflineLocationLookup.all().map {
+            SavedLocation(name = it.name, lat = it.latitude, lng = it.longitude, country = it.territory)
+        }
+    }
 
     val filteredLocations = remember(searchQuery) {
         if (searchQuery.isBlank()) presetLocations
