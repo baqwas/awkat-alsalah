@@ -54,9 +54,12 @@ import com.parkcircus.prayerapp.PrayerViewModel
 import com.parkcircus.prayerapp.R
 import com.parkcircus.prayerapp.core.SolarPhaseEngine
 import com.parkcircus.prayerapp.core.IslamicGreetingEngine
+import com.parkcircus.prayerapp.core.DstTransitionAdvisor
 import com.parkcircus.prayerapp.data.model.CalculationMethod
 import com.parkcircus.prayerapp.data.model.Madhab
 import com.parkcircus.prayerapp.ui.components.ActiveParametersCard
+import com.parkcircus.prayerapp.ui.components.CalculationBasisSummaryCard
+import com.parkcircus.prayerapp.ui.components.SolarTrajectoryCard
 import com.parkcircus.prayerapp.ui.components.LocationBasisCard
 import com.parkcircus.prayerapp.ui.components.MoonPhaseCard
 import com.parkcircus.prayerapp.ui.components.NtpSyncHeaderCard
@@ -97,6 +100,7 @@ private fun applySelectedLanguage(context: Context, tag: String) {
 private data class BottomNavItem(
     val key: String,
     val label: String,
+    val shortLabel: String,
     val icon: androidx.compose.ui.graphics.vector.ImageVector,
     val tint: Color = Color(0xFF8FB5FF)
 )
@@ -622,6 +626,7 @@ fun MainPrayerAppScreen(
     var showTravelScreen by remember { mutableStateOf(false) }
     var showLanguageDialog by remember { mutableStateOf(false) }
     var showSolarDialog by remember { mutableStateOf(false) }
+    var showRasadDialog by remember { mutableStateOf(false) }
     var showPowerDialog by remember { mutableStateOf(false) }
     var showIslamicGreetingDialog by remember { mutableStateOf(false) }
     var use24Hour by remember { mutableStateOf(true) }
@@ -692,6 +697,10 @@ fun MainPrayerAppScreen(
     val qiblaAligned = remember(qiblaDelta) {
         qiblaDelta <= 5.0
     }
+    val levelOk = compassReading != null &&
+        kotlin.math.abs(compassReading?.pitch ?: 99f) <= 5f &&
+        kotlin.math.abs(compassReading?.roll ?: 99f) <= 5f
+    var simulatedCompassHeading by remember { mutableFloatStateOf(0f) }
     var wasAligned by remember { mutableStateOf(false) }
 
     LaunchedEffect(batterySnapshot.isCharging, autoDisableBatterySaver) {
@@ -707,16 +716,32 @@ fun MainPrayerAppScreen(
         wasAligned = qiblaAligned
     }
 
+    val dstAdvisory = remember(currentTime) {
+        DstTransitionAdvisor.upcoming(currentTime)
+    }
+    val homeScrollState = rememberScrollState()
+    val miniCountdownPrayer = remember(prayers, currentTime) {
+        getPrayerTimelineItems(prayers).firstOrNull { it.timeMs > currentTime }
+            ?: getPrayerTimelineItems(prayers).firstOrNull()
+    }
+    val miniCountdownText = miniCountdownPrayer?.let {
+        val remaining = (it.timeMs - currentTime).coerceAtLeast(0L)
+        val hours = remaining / 3_600_000L
+        val minutes = (remaining / 60_000L) % 60L
+        "${it.name} ${hours}h ${minutes.toString().padStart(2, '0')}m"
+    } ?: "--"
+
     val navItems = listOf(
-        BottomNavItem("Hub", stringResource(R.string.tooltip_dashboard), Icons.Default.Home),
-        BottomNavItem("Quran", stringResource(R.string.tooltip_fiqh_guide), Icons.AutoMirrored.Filled.MenuBook),
-        BottomNavItem("Map", stringResource(R.string.tooltip_map_location), Icons.Default.LocationOn),
-        BottomNavItem("Sync", stringResource(R.string.tooltip_sync_clock), Icons.Default.Sync),
-        BottomNavItem("Astro", stringResource(R.string.tooltip_solar_cycle), Icons.Default.WbSunny),
-        BottomNavItem("Travel", stringResource(R.string.tooltip_travel_settings), Icons.Default.Flight),
-        BottomNavItem("Alerts", stringResource(R.string.tooltip_prayer_alerts), Icons.Default.Notifications),
-        BottomNavItem("Params", stringResource(R.string.tooltip_calculation_parameters), Icons.Default.Settings),
-        BottomNavItem("About", stringResource(R.string.tooltip_app_information), Icons.Default.Info)
+        BottomNavItem("Hub", stringResource(R.string.tooltip_dashboard), "HUB", Icons.Default.Home),
+        BottomNavItem("Quran", stringResource(R.string.tooltip_fiqh_guide), "QURAN", Icons.AutoMirrored.Filled.MenuBook),
+        BottomNavItem("Halal", stringResource(R.string.tooltip_map_location), "HALAL", Icons.Default.LocationOn),
+        BottomNavItem("Sync", stringResource(R.string.tooltip_sync_clock), "SYNC", Icons.Default.Sync),
+        BottomNavItem("Astro", stringResource(R.string.tooltip_solar_cycle), "ASTRO", Icons.Default.WbSunny),
+        BottomNavItem("Travel", stringResource(R.string.tooltip_travel_settings), "TRIP", Icons.Default.Flight),
+        BottomNavItem("Alerts", stringResource(R.string.tooltip_prayer_alerts), "BELL", Icons.Default.Notifications),
+        BottomNavItem("Params", stringResource(R.string.tooltip_calculation_parameters), "CFG", Icons.Default.Settings),
+        BottomNavItem("About", stringResource(R.string.tooltip_app_information), "INFO", Icons.Default.Info),
+        BottomNavItem("JNI", "Open technical and astronomical guide", "JNI", Icons.Default.Code)
     )
 
     fun selectNavigation(key: String) {
@@ -731,6 +756,7 @@ fun MainPrayerAppScreen(
         showTravelScreen = false
         showLanguageDialog = false
         showSolarDialog = false
+        showRasadDialog = false
         showPowerDialog = false
         showIslamicGreetingDialog = false
         selectedNav = key
@@ -896,14 +922,14 @@ fun MainPrayerAppScreen(
         },
         bottomBar = {
             BottomAppBar(
-                containerColor = MaterialTheme.colorScheme.surface,
+                containerColor = Color(0xFF06111E),
                 contentPadding = PaddingValues(0.dp),
                 tonalElevation = 0.dp
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 6.dp, vertical = 4.dp),
+                        .padding(horizontal = 4.dp, vertical = 4.dp),
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -912,25 +938,38 @@ fun MainPrayerAppScreen(
                         AwkatTooltip(item.label, modifier = Modifier.weight(1f)) {
                             Box(
                                 modifier = Modifier
+                                    .weight(1f)
                                     .clickable { selectNavigation(item.key) }
-                                    .padding(vertical = 3.dp),
+                                    .padding(horizontal = 1.dp, vertical = 2.dp),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .size(36.dp)
-                                        .background(
-                                            if (selected) Color(0xFF0D3B32) else Color.Transparent,
-                                            CircleShape
+                                        .fillMaxWidth()
+                                        .height(56.dp)
+                                        .background(if (selected) Color(0xFF0D3B32) else Color.Transparent, RoundedCornerShape(10.dp))
+                                        .border(
+                                            width = if (selected) 1.dp else 0.dp,
+                                            color = if (selected) Color(0xFF10B981) else Color.Transparent,
+                                            shape = RoundedCornerShape(10.dp)
                                         ),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Icon(
-                                        imageVector = item.icon,
-                                        contentDescription = item.label,
-                                        tint = if (selected) Color.White else Color(0xFF8FB5FF),
-                                        modifier = Modifier.size(22.dp)
-                                    )
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Icon(
+                                            imageVector = item.icon,
+                                            contentDescription = item.label,
+                                            tint = if (selected) Color(0xFF6EE7B7) else item.tint,
+                                            modifier = Modifier.size(19.dp)
+                                        )
+                                        Text(
+                                            text = item.shortLabel,
+                                            color = if (selected) Color(0xFF6EE7B7) else Color(0xFF9DB1C8),
+                                            fontSize = 8.sp,
+                                            fontWeight = FontWeight.Black,
+                                            maxLines = 1
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -980,7 +1019,7 @@ fun MainPrayerAppScreen(
                     center = Offset(size.width / 2f, size.height)
                 )
             }
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(homeScrollState)
 
         if (showTravelScreen) {
             Box(
@@ -1014,16 +1053,21 @@ fun MainPrayerAppScreen(
                         color = Color(0xFF9CB0C9),
                         fontSize = 12.sp
                     )
-                    LocationBasisCard(
-                        placeName = placeName,
-                        lat = lat,
-                        lng = lng,
-                        onClick = { showLocationDialog = true }
-                    )
-                    ActiveParametersCard(
-                        methodName = CalculationMethod.fromId(calcMethod).displayName,
-                        madhabName = Madhab.fromId(asrMadhab).displayName,
-                        onClick = { showCalculationDialog = true }
+                    CalculationBasisSummaryCard(
+                        location = placeName,
+                        authority = CalculationMethod.fromId(calcMethod).displayName,
+                        shadowRule = Madhab.fromId(asrMadhab).displayName,
+                        onLocationClick = { showLocationDialog = true },
+                        onAuthorityClick = { showCalculationDialog = true },
+                        onShadowRuleClick = {
+                            val nextMadhab = if (asrMadhab == Madhab.HANAFI.id) {
+                                Madhab.SHAFI.id
+                            } else {
+                                Madhab.HANAFI.id
+                            }
+                            viewModel.updateCalculationParameters(calcMethod, nextMadhab)
+                            HapticFeedback.click(context)
+                        }
                     )
                     Card(
                         shape = RoundedCornerShape(16.dp),
@@ -1148,10 +1192,11 @@ fun MainPrayerAppScreen(
                 }
             }
         } else {
-            Column(
-                modifier = homeContentModifier,
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
+            Box(Modifier.fillMaxSize()) {
+                Column(
+                    modifier = homeContentModifier,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
                 DashboardMotionItem(index = 0) {
                     NtpSyncHeaderCard(
                         currentTimeMs = currentTime,
@@ -1342,6 +1387,21 @@ fun MainPrayerAppScreen(
                                 }
                             }
                         }
+                        if (dstAdvisory != null) {
+                            Surface(
+                                color = Color(0xFFF59E0B).copy(alpha = 0.14f),
+                                shape = RoundedCornerShape(999.dp),
+                                border = BorderStroke(1.dp, Color(0xFFFBBF24).copy(alpha = 0.45f))
+                            ) {
+                                Text(
+                                    text = "TIME CHANGE IN ${dstAdvisory.hoursUntil}H · ${dstAdvisory.label}",
+                                    color = Color(0xFFFDE68A),
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
+                                )
+                            }
+                        }
 
                         Row(
                             modifier = Modifier
@@ -1491,6 +1551,129 @@ fun MainPrayerAppScreen(
                         }
 
                         Surface(
+                            color = Color(0xFF050B1B),
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, Color(0xFF1F3854)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Surface(
+                                        color = Color(0xFF063B35),
+                                        shape = RoundedCornerShape(7.dp)
+                                    ) {
+                                        Text(
+                                            text = "WMM\n2026",
+                                            color = Color(0xFF6EE7B7),
+                                            fontSize = 9.sp,
+                                            fontWeight = FontWeight.Black,
+                                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
+                                        )
+                                    }
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "DECLINATION",
+                                            color = Color(0xFF9EB7D6),
+                                            fontSize = 8.sp,
+                                            fontWeight = FontWeight.Black,
+                                            letterSpacing = 1.sp
+                                        )
+                                        Text(
+                                            text = compassReading?.let {
+                                                String.format(Locale.US, "%+.1f°", it.declination)
+                                            } ?: "--",
+                                            color = Color(0xFFFFC857),
+                                            fontSize = 15.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            fontFamily = FontFamily.Monospace
+                                        )
+                                    }
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "TRUE NORTH",
+                                            color = Color(0xFF9EB7D6),
+                                            fontSize = 8.sp,
+                                            fontWeight = FontWeight.Black,
+                                            letterSpacing = 1.sp
+                                        )
+                                        Text(
+                                            text = compassReading?.let {
+                                                String.format(Locale.US, "%.1f°", it.trueAzimuth)
+                                            } ?: "--",
+                                            color = Color(0xFF6EE7B7),
+                                            fontSize = 15.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            fontFamily = FontFamily.Monospace
+                                        )
+                                    }
+                                }
+                                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                    Surface(color = Color(0xFF3B1C71), shape = RoundedCornerShape(6.dp)) {
+                                        Text("〽 Gyro Needle", color = Color(0xFFE9D5FF), fontSize = 9.sp, modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp))
+                                    }
+                                    Surface(color = Color(0xFF073B5C), shape = RoundedCornerShape(6.dp)) {
+                                        Text("▣ 3D Tilt Comp", color = Color(0xFF7DD3FC), fontSize = 9.sp, modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp))
+                                    }
+                                }
+                                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                    Surface(
+                                        color = if (compassReading != null) Color(0xFF064E3B) else Color(0xFF3A2530),
+                                        shape = RoundedCornerShape(6.dp)
+                                    ) {
+                                        Text(
+                                            if (compassReading != null) "WMM Active" else "WMM Waiting",
+                                            color = if (compassReading != null) Color(0xFF6EE7B7) else Color(0xFFFCA5A5),
+                                            fontSize = 9.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
+                                        )
+                                    }
+                                    OutlinedButton(
+                                        onClick = { showCalibrationDialog = true },
+                                        contentPadding = PaddingValues(horizontal = 9.dp, vertical = 0.dp),
+                                        modifier = Modifier.height(28.dp),
+                                        border = BorderStroke(1.dp, Color(0xFFF59E0B))
+                                    ) {
+                                        Text("↻ Calibrate", color = Color(0xFFFFC857), fontSize = 9.sp)
+                                    }
+                                }
+                            }
+                        }
+
+                        Surface(
+                            color = if (levelOk) Color(0xFF064E3B) else Color(0xFF182337),
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = if (levelOk) "🎯 HORIZONTAL • LEVEL OK" else "⚠ HOLD PHONE LEVEL",
+                                    color = if (levelOk) Color(0xFF6EE7B7) else Color(0xFFFFC857),
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    fontFamily = FontFamily.Monospace
+                                )
+                                Text(
+                                    text = if (levelOk) "Gyro Locked" else "Tilt correction",
+                                    color = Color(0xFFB7C8DB),
+                                    fontSize = 9.sp
+                                )
+                            }
+                        }
+
+                        Surface(
                             color = if (qiblaAligned) Color(0xFF03382D) else Color(0xFF0F2133),
                             shape = RoundedCornerShape(8.dp),
                             modifier = Modifier.fillMaxWidth()
@@ -1569,6 +1752,45 @@ fun MainPrayerAppScreen(
                                 fontWeight = FontWeight.Medium
                             )
                         }
+
+                        Surface(
+                            color = Color(0xFF050B1B),
+                            shape = RoundedCornerShape(8.dp),
+                            border = BorderStroke(1.dp, Color(0xFF1F3854)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        "⟳ Simulate Compass Heading",
+                                        color = Color(0xFF91A8C1),
+                                        fontSize = 10.sp,
+                                        fontFamily = FontFamily.Monospace
+                                    )
+                                    Text(
+                                        String.format(Locale.US, "%.0f°", simulatedCompassHeading),
+                                        color = Color(0xFFFFC857),
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        fontFamily = FontFamily.Monospace
+                                    )
+                                }
+                                Slider(
+                                    value = simulatedCompassHeading,
+                                    onValueChange = { simulatedCompassHeading = it },
+                                    valueRange = 0f..360f,
+                                    modifier = Modifier.height(28.dp),
+                                    colors = SliderDefaults.colors(
+                                        thumbColor = Color(0xFFE5E7EB),
+                                        activeTrackColor = Color(0xFF34D399),
+                                        inactiveTrackColor = Color(0xFF26384D)
+                                    )
+                                )
+                            }
+                        }
                     }
                     }
                 }
@@ -1583,6 +1805,13 @@ fun MainPrayerAppScreen(
                 }
 
                 DashboardMotionItem(index = 6) {
+                    SolarTrajectoryCard(
+                        snapshot = solarSnapshot,
+                        onClick = { showSolarDialog = true }
+                    )
+                }
+
+                DashboardMotionItem(index = 7) {
                     LocationBasisCard(
                         placeName = placeName,
                         lat = lat,
@@ -1591,7 +1820,7 @@ fun MainPrayerAppScreen(
                     )
                 }
 
-                DashboardMotionItem(index = 7) {
+                DashboardMotionItem(index = 8) {
                     ActiveParametersCard(
                         methodName = CalculationMethod.fromId(calcMethod).displayName,
                         madhabName = Madhab.fromId(asrMadhab).displayName,
@@ -1599,7 +1828,27 @@ fun MainPrayerAppScreen(
                     )
                 }
             }
+            if (homeScrollState.value > 220) {
+                Surface(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(top = innerPadding.calculateTopPadding() + 8.dp, end = 16.dp),
+                    color = Color(0xE617293D),
+                    shape = RoundedCornerShape(999.dp),
+                    border = BorderStroke(1.dp, Color(0xFF34D399).copy(alpha = 0.45f))
+                ) {
+                    Text(
+                        text = miniCountdownText,
+                        color = Color(0xFFB7F9D5),
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = FontFamily.Monospace,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                    )
+                }
+            }
         }
+    }
     }
 
     if (showCalculationDialog) {
@@ -1720,6 +1969,21 @@ fun MainPrayerAppScreen(
         )
     }
     if (showSolarDialog) {
-        SolarCycleDialog(snapshot = solarSnapshot, onDismiss = { showSolarDialog = false })
+        SolarCycleDialog(
+            snapshot = solarSnapshot,
+            onRasadClick = {
+                showSolarDialog = false
+                showRasadDialog = true
+            },
+            onDismiss = { showSolarDialog = false }
+        )
+    }
+    if (showRasadDialog) {
+        RasadQiblaDialog(
+            latitude = lat,
+            longitude = lng,
+            epochMs = currentTime,
+            onDismiss = { showRasadDialog = false }
+        )
     }
 }

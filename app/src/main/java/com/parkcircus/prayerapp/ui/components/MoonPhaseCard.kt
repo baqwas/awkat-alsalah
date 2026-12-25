@@ -46,6 +46,7 @@ data class MoonRiseSet(
 
 data class MoonPositionSnapshot(
     val azimuth: Double,
+    val altitude: Double,
     val declination: Double
 )
 
@@ -132,7 +133,7 @@ private fun calculateMoonPosition(epochMs: Long, latitude: Double, longitude: Do
 
     fun calculateCurrentMoonPosition(epochMs: Long, latitude: Double, longitude: Double): MoonPositionSnapshot {
         val position = calculateMoonPosition(epochMs, latitude, longitude)
-        return MoonPositionSnapshot(position.azimuth, position.declination)
+        return MoonPositionSnapshot(position.azimuth, position.altitude, position.declination)
     }
 
 fun calculateMoonRiseSet(epochMs: Long, latitude: Double, longitude: Double): MoonRiseSet {
@@ -218,21 +219,35 @@ fun MoonPhaseCard(
                         fontWeight = FontWeight.Bold
                     )
                 }
-                Surface(
-                    color = Color(0xFFB7791F).copy(alpha = 0.18f),
-                    shape = RoundedCornerShape(10.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFFBBF24).copy(alpha = 0.45f))
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = stringResource(
-                            R.string.moon_illumination,
-                            moonData.illumination.toInt()
-                        ),
-                        color = Color(0xFFFDE68A),
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
-                    )
+                    OutlinedButton(
+                        onClick = { positionRequestEpoch = epochMs },
+                        contentPadding = PaddingValues(horizontal = 9.dp, vertical = 2.dp),
+                        shape = RoundedCornerShape(9.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFFBBF24).copy(alpha = 0.65f)),
+                        modifier = Modifier.height(32.dp)
+                    ) {
+                        Text("Azimuth", color = Color(0xFFFDE68A), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Surface(
+                        color = Color(0xFFB7791F).copy(alpha = 0.18f),
+                        shape = RoundedCornerShape(10.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFFBBF24).copy(alpha = 0.45f))
+                    ) {
+                        Text(
+                            text = stringResource(
+                                R.string.moon_illumination,
+                                moonData.illumination.toInt()
+                            ),
+                            color = Color(0xFFFDE68A),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                        )
+                    }
                 }
             }
 
@@ -391,6 +406,34 @@ fun MoonPhaseCard(
                             Text(formatAzimuth(moonRiseSet.setAzimuth), color = Color(0xFF8FA9C6), fontSize = 9.sp)
                         }
                     }
+                    if (currentPosition != null) {
+                        Surface(
+                            color = Color(0xFF1F1707),
+                            shape = RoundedCornerShape(10.dp),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFB7791F))
+                        ) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(7.dp)
+                            ) {
+                                Text(
+                                    "LIVE LUNAR TELEMETRY",
+                                    color = Color(0xFFFFC857),
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.Black,
+                                    letterSpacing = 1.sp
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    MoonTelemetryCell(Modifier.weight(1f), "AZIMUTH", "%.1f°".format(Locale.US, currentPosition.azimuth))
+                                    MoonTelemetryCell(Modifier.weight(1f), "ALTITUDE", "%.1f°".format(Locale.US, currentPosition.altitude))
+                                    MoonTelemetryCell(Modifier.weight(1f), "DECLINATION", "%+.1f°".format(Locale.US, currentPosition.declination))
+                                }
+                            }
+                        }
+                    }
                     OutlinedButton(
                         onClick = { positionRequestEpoch = epochMs },
                         modifier = Modifier.align(Alignment.CenterHorizontally),
@@ -401,7 +444,7 @@ fun MoonPhaseCard(
                             text = if (currentPosition == null) {
                                 stringResource(R.string.show_moon_position)
                             } else {
-                                stringResource(R.string.refresh_moon_position)
+                                "Refresh Azimuth"
                             },
                             fontSize = 10.sp
                         )
@@ -415,6 +458,21 @@ fun MoonPhaseCard(
                     )
                 }
             }
+
+        }
+    }
+}
+
+@Composable
+private fun MoonTelemetryCell(modifier: Modifier, label: String, value: String) {
+    Surface(
+        modifier = modifier,
+        color = Color(0xFF191919),
+        shape = RoundedCornerShape(7.dp)
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 7.dp, vertical = 6.dp)) {
+            Text(label, color = Color(0xFF9AA9BA), fontSize = 8.sp, fontWeight = FontWeight.Bold)
+            Text(value, color = Color(0xFF7DD3FC), fontSize = 11.sp, fontWeight = FontWeight.Bold)
         }
     }
 }

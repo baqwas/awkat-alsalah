@@ -42,12 +42,14 @@ fun ActiveParametersCard(
                 modifier = Modifier.weight(1f),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(
-                    Icons.Default.Tune,
-                    contentDescription = null,
-                    tint = Color(0xFF34D399),
-                    modifier = Modifier.size(20.dp)
-                )
+                Surface(color = Color(0xFF60A5FA).copy(alpha = 0.14f), shape = RoundedCornerShape(8.dp)) {
+                    Icon(
+                        Icons.Default.Tune,
+                        contentDescription = null,
+                        tint = Color(0xFF60A5FA),
+                        modifier = Modifier.padding(7.dp).size(17.dp)
+                    )
+                }
                 Spacer(Modifier.width(10.dp))
                 Column {
                     Text(

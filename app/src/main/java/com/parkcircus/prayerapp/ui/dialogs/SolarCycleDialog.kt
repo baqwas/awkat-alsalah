@@ -19,6 +19,7 @@ import java.util.Locale
 @Composable
 fun SolarCycleDialog(
     snapshot: SolarPhaseSnapshot,
+    onRasadClick: () -> Unit = {},
     onDismiss: () -> Unit
 ) {
     val timeFormat = SimpleDateFormat("HH:mm", Locale.US)
@@ -51,6 +52,11 @@ fun SolarCycleDialog(
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } }
+        confirmButton = {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = onRasadClick) { Text("Rasad al-Qibla") }
+                TextButton(onClick = onDismiss) { Text("Close") }
+            }
+        }
     )
 }

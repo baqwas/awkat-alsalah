@@ -12,7 +12,9 @@ enum class CalculationMethod(val id: Int, val displayName: String) {
     KARACHI(4, "Univ. of Islamic Sciences, Karachi"),
     UOIF(5, "Union of Islamic Organisations of France"),
     KUWAIT(6, "Kuwait Ministry of Awqaf"),
-    QATAR(7, "Qatar Ministry of Endowments");
+    QATAR(7, "Qatar Ministry of Endowments"),
+    TEHRAN(8, "Institute of Geophysics, University of Tehran"),
+    JAFARI(9, "Shia Ithna Ashari (Jafari)");
 
     companion object {
         fun fromId(id: Int): CalculationMethod = entries.firstOrNull { it.id == id } ?: UMM_AL_QURA

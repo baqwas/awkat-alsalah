@@ -41,7 +41,9 @@ fun ComputationalParamsDialog(
         CalculationMethod.KARACHI to "Univ. of Islamic Sciences Karachi (Fajr 18°, Isha 18°)",
         CalculationMethod.UOIF to "Union of Islamic Org. of France (Fajr 12°, Isha 12°)",
         CalculationMethod.KUWAIT to "Kuwait Ministry of Awqaf (Fajr 18°, Isha 17.5°)",
-        CalculationMethod.QATAR to "Qatar Ministry of Endowments (Fajr 18°, Isha +90m)"
+        CalculationMethod.QATAR to "Qatar Ministry of Endowments (Fajr 18°, Isha +90m)",
+        CalculationMethod.TEHRAN to "Institute of Geophysics, University of Tehran (Fajr 17.7°, Isha 14°)",
+        CalculationMethod.JAFARI to "Shia Ithna Ashari / Jafari (Fajr 16°, Isha 14°)"
     )
 
     val madhabs = listOf(

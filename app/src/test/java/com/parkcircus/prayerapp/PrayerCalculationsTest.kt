@@ -11,6 +11,9 @@ import org.junit.Test
 import java.util.Calendar
 import java.util.Date
 import java.util.TimeZone
+import java.time.LocalDate
+import java.time.ZoneOffset
+import com.parkcircus.prayerapp.core.RasadQiblaEngine
 
 class PrayerCalculationsTest {
 
@@ -116,5 +119,22 @@ class PrayerCalculationsTest {
         assertTrue("Illumination must be between 0 and 100%", moon.illumination in 0.0..100.0)
         assertTrue("Moon age must be between 0 and 30 days", moon.ageInDays in 0.0..30.0)
         assertFalse("Moon icon must not be empty", moon.icon.isBlank())
+    }
+
+    @Test
+    fun testRasadZenithDatesAndSolarPosition() {
+        val dates = RasadQiblaEngine.zenithDates(2026)
+
+        assertEquals(2, dates.size)
+        assertTrue(dates[0] in LocalDate.of(2026, 5, 25)..LocalDate.of(2026, 5, 30))
+        assertTrue(dates[1] in LocalDate.of(2026, 7, 13)..LocalDate.of(2026, 7, 18))
+
+        val noon = LocalDate.of(2026, 5, 27).atTime(9, 0).toInstant(ZoneOffset.UTC).toEpochMilli()
+        val position = RasadQiblaEngine.solarPosition(
+            RasadQiblaEngine.KAABA_LATITUDE,
+            RasadQiblaEngine.KAABA_LONGITUDE,
+            noon
+        )
+        assertTrue("Solar altitude should be high at the Kaaba zenith event", position.altitude > 80.0)
     }
 }
